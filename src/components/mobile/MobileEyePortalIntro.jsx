@@ -13,10 +13,12 @@ const ROBOT_RENDER_H = (ROBOT_RENDER_W * ROBOT_VB_H) / ROBOT_VB_W;
 const EYE_OFFSET_X = (EYE_CX / ROBOT_VB_W - 0.5) * ROBOT_RENDER_W;
 const EYE_OFFSET_Y = (EYE_CY / ROBOT_VB_H - 0.5) * ROBOT_RENDER_H;
 
-// Deterministic spiral circuit geometry configuration (zero allocation per frame)
-const SPIRAL_ARMS = 12;
-const RING_COUNT = 28;
-const PULSE_COUNT = 42;
+// Clean, well-spaced spiral circuit geometry + volumetric shafts & motes
+const SPIRAL_ARMS = 8;
+const RING_COUNT = 20;
+const PULSE_COUNT = 24;
+const VOLUMETRIC_RAYS = 10;
+const MOTE_COUNT = 28;
 
 function makeRng(seed) {
   let a = seed >>> 0;
@@ -34,24 +36,24 @@ function buildCircuitTunnelData() {
   const rings = [];
   for (let i = 0; i < RING_COUNT; i++) {
     const segs = [];
-    const segCount = 4 + (i % 4);
+    const segCount = 3 + (i % 3);
     for (let s = 0; s < segCount; s++) {
-      const start = (s / segCount) * Math.PI * 2 + rng() * 0.25;
-      const span = 0.22 + rng() * 0.42;
-      const hasVia = rng() > 0.36;
-      const hasSpur = rng() > 0.42;
-      const spurLen = 0.14 + rng() * 0.24;
+      const start = (s / segCount) * Math.PI * 2 + rng() * 0.32;
+      const span = 0.28 + rng() * 0.44;
+      const hasVia = rng() > 0.48;
+      const hasSpur = rng() > 0.52;
+      const spurLen = 0.12 + rng() * 0.20;
       const spurDir = rng() > 0.5 ? 1 : -1;
       const isSage = rng() > 0.78;
       segs.push({ start, span, hasVia, hasSpur, spurLen, spurDir, isSage });
     }
     rings.push({
       zOffset: i / RING_COUNT,
-      twist: i * 0.38,
+      twist: i * 0.34,
       segs,
-      icNodes: Array.from({ length: 3 }, () => ({
+      icNodes: Array.from({ length: 2 }, () => ({
         angle: rng() * Math.PI * 2,
-        w: 3 + rng() * 4,
+        w: 3 + rng() * 3.5,
       })),
     });
   }
@@ -59,119 +61,197 @@ function buildCircuitTunnelData() {
   const pulses = Array.from({ length: PULSE_COUNT }, (_, i) => ({
     arm: i % SPIRAL_ARMS,
     zOffset: rng(),
-    speed: 0.45 + rng() * 0.65,
-    length: 0.06 + rng() * 0.09,
+    speed: 0.26 + rng() * 0.30,
+    length: 0.08 + rng() * 0.11,
     isSage: rng() > 0.78,
-    width: 1.4 + rng() * 1.9,
+    width: 1.2 + rng() * 1.4,
   }));
 
   const armMeta = Array.from({ length: SPIRAL_ARMS }, (_, i) => ({
     baseAngle: (i / SPIRAL_ARMS) * Math.PI * 2,
-    wobble: (rng() - 0.5) * 0.12,
-    isSage: i % 5 === 2,
+    wobble: (rng() - 0.5) * 0.07,
+    isSage: i % 4 === 2,
     hasDoubleRail: i % 2 === 0,
   }));
 
-  return { rings, pulses, armMeta };
+  const rays = Array.from({ length: VOLUMETRIC_RAYS }, (_, i) => ({
+    angle: (i / VOLUMETRIC_RAYS) * Math.PI * 2 + (rng() - 0.5) * 0.18,
+    halfWidth: 0.07 + rng() * 0.09,
+    alpha: 0.055 + rng() * 0.075,
+    length: 0.85 + rng() * 0.35,
+    phase: rng() * Math.PI * 2,
+    isSage: i % 4 === 1,
+  }));
+
+  const motes = Array.from({ length: MOTE_COUNT }, () => ({
+    angle: rng() * Math.PI * 2,
+    zOffset: rng(),
+    speed: 0.18 + rng() * 0.24,
+    radiusFactor: 0.48 + rng() * 0.62,
+    size: 1.0 + rng() * 2.2,
+    isSage: rng() > 0.76,
+    twinkle: rng() * Math.PI * 2,
+  }));
+
+  return { rings, pulses, armMeta, rays, motes };
 }
 
 /**
- * Draw the hypnotic twisting spiral portal of lit-up PCB circuits on Canvas2D.
- * Zero WebGL overhead — silky 60fps on every mobile chipset.
+ * Draw a clean, slow, atmospheric spiral portal of lit-up PCB circuits
+ * layered with rotating volumetric god-ray light shafts and backlit dust motes.
+ * Zero WebGL overhead — silky 60fps on mobile chipsets.
  */
 function drawSpiralCircuitPortal(ctx, width, height, tunnelTime, warpBoost, exitT, data) {
   const cx = width * 0.5;
   const cy = height * 0.5;
   const maxR = Math.hypot(cx, cy) * 1.18;
 
-  // Deep obsidian void backdrop with slight motion trail feel
-  ctx.fillStyle = '#04070B';
+  // Deep velvety obsidian void backdrop
+  ctx.fillStyle = '#03060A';
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle ambient spiral core glow behind traces
-  const coreGlowR = maxR * (0.38 + exitT * 0.75);
-  const bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreGlowR);
-  bgGrad.addColorStop(0, `rgba(224, 242, 254, ${(0.52 + exitT * 0.45).toFixed(3)})`);
-  bgGrad.addColorStop(0.18, `rgba(56, 189, 248, ${(0.36 + exitT * 0.30).toFixed(3)})`);
-  bgGrad.addColorStop(0.45, 'rgba(14, 116, 144, 0.18)');
-  bgGrad.addColorStop(1, 'rgba(4, 7, 11, 0)');
-  ctx.fillStyle = bgGrad;
+  // Soft wide atmospheric light scattering haze (volumetric base volume)
+  const hazeGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * (0.78 + exitT * 0.38));
+  hazeGrad.addColorStop(0, `rgba(224, 242, 254, ${(0.34 + exitT * 0.48).toFixed(3)})`);
+  hazeGrad.addColorStop(0.20, `rgba(56, 189, 248, ${(0.22 + exitT * 0.28).toFixed(3)})`);
+  hazeGrad.addColorStop(0.46, `rgba(14, 116, 144, ${(0.12 + exitT * 0.10).toFixed(3)})`);
+  hazeGrad.addColorStop(0.75, 'rgba(7, 30, 46, 0.06)');
+  hazeGrad.addColorStop(1, 'rgba(3, 6, 10, 0)');
+  ctx.fillStyle = hazeGrad;
   ctx.fillRect(0, 0, width, height);
 
-  const roll = tunnelTime * (0.65 + exitT * 1.4);
-  const spiralTwist = 4.2 + exitT * 1.8;
-  const travel = tunnelTime * 0.68 * warpBoost;
+  const roll = tunnelTime * (0.28 + exitT * 0.55);
+  const rayRoll = tunnelTime * 0.14 - exitT * 0.25;
+  const spiralTwist = 3.4 + exitT * 1.1;
+  const travel = tunnelTime * 0.34 * warpBoost;
 
   const projectR = (z) => {
-    // Balanced perspective expansion so lit PCB rings & spurs fill the entire viewport cleanly
-    const inv = 1 / (z * 2.35 + 0.16);
-    const norm = (inv - 1 / 2.51) / (1 / 0.16 - 1 / 2.51);
-    return maxR * (0.03 + Math.pow(Math.max(0, norm), 0.96) * 1.12);
+    // Clean hollow perspective curve so center iris stays crisp and uncluttered
+    const inv = 1 / (z * 2.2 + 0.20);
+    const norm = (inv - 1 / 2.4) / (1 / 0.20 - 1 / 2.4);
+    return maxR * (0.055 + Math.pow(Math.max(0, norm), 1.02) * 1.10);
   };
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+
+  // 0. Softly feathered Volumetric God-Ray Light Shafts (dual-layer wide + inner core)
+  for (let i = 0; i < data.rays.length; i++) {
+    const ray = data.rays[i];
+    const pulse = 0.72 + 0.28 * Math.sin(tunnelTime * 1.1 + ray.phase);
+    const aMid = ray.angle + rayRoll;
+    const hwWide = ray.halfWidth * (1.85 + exitT * 0.45);
+    const hwCore = ray.halfWidth * (0.72 + exitT * 0.25);
+    const rOuter = maxR * ray.length * (0.95 + exitT * 0.25);
+
+    const ex = cx + Math.cos(aMid) * rOuter;
+    const ey = cy + Math.sin(aMid) * rOuter;
+    const rgb = ray.isSage ? '182, 196, 180' : '125, 211, 252';
+    const peakAlpha = ray.alpha * pulse * (0.78 + exitT * 1.05);
+
+    // Wide atmospheric scattering halo
+    const wideGrad = ctx.createLinearGradient(cx, cy, ex, ey);
+    wideGrad.addColorStop(0, `rgba(224, 242, 254, ${(peakAlpha * 0.65).toFixed(3)})`);
+    wideGrad.addColorStop(0.32, `rgba(${rgb}, ${(peakAlpha * 0.42).toFixed(3)})`);
+    wideGrad.addColorStop(0.75, `rgba(${rgb}, ${(peakAlpha * 0.10).toFixed(3)})`);
+    wideGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(aMid - hwWide) * rOuter, cy + Math.sin(aMid - hwWide) * rOuter);
+    ctx.lineTo(cx + Math.cos(aMid + hwWide) * rOuter, cy + Math.sin(aMid + hwWide) * rOuter);
+    ctx.closePath();
+    ctx.fillStyle = wideGrad;
+    ctx.fill();
+
+    // Soft inner shaft core (feathered naturally without harsh wedge edges)
+    const coreGrad = ctx.createLinearGradient(cx, cy, ex, ey);
+    coreGrad.addColorStop(0, `rgba(224, 242, 254, ${(peakAlpha * 0.95).toFixed(3)})`);
+    coreGrad.addColorStop(0.28, `rgba(${rgb}, ${(peakAlpha * 0.56).toFixed(3)})`);
+    coreGrad.addColorStop(0.68, `rgba(${rgb}, ${(peakAlpha * 0.14).toFixed(3)})`);
+    coreGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(aMid - hwCore) * rOuter, cy + Math.sin(aMid - hwCore) * rOuter);
+    ctx.lineTo(cx + Math.cos(aMid + hwCore) * rOuter, cy + Math.sin(aMid + hwCore) * rOuter);
+    ctx.closePath();
+    ctx.fillStyle = coreGrad;
+    ctx.fill();
+  }
+
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // 1. Spiraling main PCB bus trunks
-  const steps = 30;
+  // 1. Clean spiraling PCB bus trunks (fade softly into the hollow iris core)
+  const steps = 32;
   for (let a = 0; a < data.armMeta.length; a++) {
     const arm = data.armMeta[a];
     const baseHue = arm.isSage ? '162, 178, 159' : '56, 189, 248';
-    const coreHue = arm.isSage ? '220, 232, 218' : '224, 242, 254';
+    const coreHue = arm.isSage ? '222, 234, 220' : '224, 242, 254';
 
-    // Outer ambient trace
+    const armGrad = ctx.createRadialGradient(cx, cy, maxR * 0.06, cx, cy, maxR * 0.92);
+    armGrad.addColorStop(0, `rgba(${coreHue}, 0.05)`);
+    armGrad.addColorStop(0.18, `rgba(${coreHue}, 0.42)`);
+    armGrad.addColorStop(0.65, `rgba(${baseHue}, 0.46)`);
+    armGrad.addColorStop(1, `rgba(${baseHue}, 0.08)`);
+
+    const outerGrad = ctx.createRadialGradient(cx, cy, maxR * 0.06, cx, cy, maxR * 0.92);
+    outerGrad.addColorStop(0, `rgba(${baseHue}, 0.02)`);
+    outerGrad.addColorStop(0.22, `rgba(${baseHue}, 0.16)`);
+    outerGrad.addColorStop(0.7, `rgba(${baseHue}, 0.18)`);
+    outerGrad.addColorStop(1, `rgba(${baseHue}, 0.02)`);
+
     ctx.beginPath();
     for (let s = 0; s <= steps; s++) {
       const z = 1 - s / steps;
       const r = projectR(z);
-      const theta = arm.baseAngle + roll + spiralTwist * (1 - z) + Math.sin(z * 12 + a) * arm.wobble;
+      const theta = arm.baseAngle + roll + spiralTwist * (1 - z) + Math.sin(z * 8 + a) * arm.wobble;
       const px = cx + Math.cos(theta) * r;
       const py = cy + Math.sin(theta) * r;
       if (s === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = `rgba(${baseHue}, 0.28)`;
-    ctx.lineWidth = arm.hasDoubleRail ? 4.2 : 2.6;
+    ctx.strokeStyle = outerGrad;
+    ctx.lineWidth = arm.hasDoubleRail ? 5.2 : 3.4;
     ctx.stroke();
 
-    // Crisp lit inner conductor
-    ctx.strokeStyle = `rgba(${coreHue}, 0.62)`;
-    ctx.lineWidth = arm.hasDoubleRail ? 1.5 : 1.05;
+    ctx.strokeStyle = armGrad;
+    ctx.lineWidth = arm.hasDoubleRail ? 1.25 : 0.95;
     ctx.stroke();
 
-    // Secondary parallel PCB rail on even arms for authentic circuit-board richness
+    // Fine parallel companion trace on alternating arms
     if (arm.hasDoubleRail) {
       ctx.beginPath();
       for (let s = 0; s <= steps; s++) {
         const z = 1 - s / steps;
         const r = projectR(z);
-        const theta = arm.baseAngle + 0.085 + roll + spiralTwist * (1 - z);
+        const theta = arm.baseAngle + 0.075 + roll + spiralTwist * (1 - z);
         const px = cx + Math.cos(theta) * r;
         const py = cy + Math.sin(theta) * r;
         if (s === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
-      ctx.strokeStyle = `rgba(${baseHue}, 0.22)`;
-      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = `rgba(${baseHue}, 0.16)`;
+      ctx.lineWidth = 0.85;
       ctx.stroke();
     }
   }
 
-  // 2. Rushing concentric circuit rings, orthogonal spurs, IC pads & soldered vias
+  // 2. Clean concentric circuit rings, delicate mitered spurs & glowing vias
   for (let i = 0; i < data.rings.length; i++) {
     const ring = data.rings[i];
     const z = (ring.zOffset - travel) % 1;
     const wrappedZ = z < 0 ? z + 1 : z;
-    if (wrappedZ < 0.015 || wrappedZ > 0.99) continue;
+    // Fade cleanly away from center vanishing point & outer screen edge
+    if (wrappedZ < 0.03 || wrappedZ > 0.88) continue;
 
     const r = projectR(wrappedZ);
-    const depthAlpha = Math.max(0.18, Math.sin(wrappedZ * Math.PI) * 0.95) * (0.55 + (1 - wrappedZ) * 0.55);
-    if (depthAlpha < 0.08) continue;
+    const fadeCenter = Math.min(1, (0.88 - wrappedZ) / 0.22);
+    const fadeNear = Math.min(1, (wrappedZ - 0.03) / 0.16);
+    const depthAlpha = fadeCenter * fadeNear * (0.34 + (1 - wrappedZ) * 0.50);
+    if (depthAlpha < 0.05) continue;
 
     const ringAngleBase = roll + ring.twist + spiralTwist * (1 - wrappedZ);
-    const scaleWidth = Math.max(1.2, (1 - wrappedZ * 0.65) * 3.2);
+    const scaleWidth = Math.max(0.9, (1 - wrappedZ * 0.65) * 2.2);
 
     for (let s = 0; s < ring.segs.length; s++) {
       const seg = ring.segs[s];
@@ -180,43 +260,43 @@ function drawSpiralCircuitPortal(ctx, width, height, tunnelTime, warpBoost, exit
       const rgb = seg.isSage ? '182, 196, 180' : '56, 189, 248';
       const coreRgb = seg.isSage ? '230, 240, 228' : '224, 242, 254';
 
-      // Soft outer neon trace halo
+      // Soft bloom trace
       ctx.beginPath();
       ctx.arc(cx, cy, r, a0, a1);
-      ctx.strokeStyle = `rgba(${rgb}, ${(depthAlpha * 0.44).toFixed(3)})`;
-      ctx.lineWidth = scaleWidth * 2.1;
+      ctx.strokeStyle = `rgba(${rgb}, ${(depthAlpha * 0.30).toFixed(3)})`;
+      ctx.lineWidth = scaleWidth * 2.4;
       ctx.stroke();
 
-      // Sharp lit PCB conductor arc
-      ctx.strokeStyle = `rgba(${coreRgb}, ${(depthAlpha * 0.85).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.0, scaleWidth * 0.72);
+      // Precision thin lit conductor
+      ctx.strokeStyle = `rgba(${coreRgb}, ${(depthAlpha * 0.72).toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.85, scaleWidth * 0.58);
       ctx.stroke();
 
-      // Glowing end-via ring (classic lit PCB solder pad)
+      // Subtle glowing end-via ring
       if (seg.hasVia) {
         const vx = cx + Math.cos(a1) * r;
         const vy = cy + Math.sin(a1) * r;
-        const vr = Math.max(2.0, scaleWidth * 1.55);
+        const vr = Math.max(1.8, scaleWidth * 1.35);
         ctx.beginPath();
         ctx.arc(vx, vy, vr, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(224, 242, 254, ${(depthAlpha * 0.96).toFixed(3)})`;
+        ctx.fillStyle = `rgba(224, 242, 254, ${(depthAlpha * 0.85).toFixed(3)})`;
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(vx, vy, vr * 0.46, 0, Math.PI * 2);
-        ctx.fillStyle = '#04070B';
+        ctx.arc(vx, vy, vr * 0.52, 0, Math.PI * 2);
+        ctx.fillStyle = '#03060A';
         ctx.fill();
       }
 
-      // 45°/90° mitered PCB branch spur linking inward/outward between spiral rails
+      // Clean 45° mitered PCB spur
       if (seg.hasSpur) {
         const midA = a0 + seg.span * 0.5;
         const sx0 = cx + Math.cos(midA) * r;
         const sy0 = cy + Math.sin(midA) * r;
-        const rElbow = r * (1 + seg.spurDir * seg.spurLen * 0.48);
+        const rElbow = r * (1 + seg.spurDir * seg.spurLen * 0.45);
         const sx1 = cx + Math.cos(midA) * rElbow;
         const sy1 = cy + Math.sin(midA) * rElbow;
-        const endA = midA + seg.spurDir * 0.18;
-        const rEnd = r * (1 + seg.spurDir * seg.spurLen * 1.15);
+        const endA = midA + seg.spurDir * 0.16;
+        const rEnd = r * (1 + seg.spurDir * seg.spurLen);
         const sx2 = cx + Math.cos(endA) * rEnd;
         const sy2 = cy + Math.sin(endA) * rEnd;
 
@@ -224,40 +304,43 @@ function drawSpiralCircuitPortal(ctx, width, height, tunnelTime, warpBoost, exit
         ctx.moveTo(sx0, sy0);
         ctx.lineTo(sx1, sy1);
         ctx.lineTo(sx2, sy2);
-        ctx.strokeStyle = `rgba(125, 211, 252, ${(depthAlpha * 0.72).toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.1, scaleWidth * 0.85);
+        ctx.strokeStyle = `rgba(125, 211, 252, ${(depthAlpha * 0.52).toFixed(3)})`;
+        ctx.lineWidth = Math.max(0.8, scaleWidth * 0.65);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(sx2, sy2, Math.max(1.8, scaleWidth * 1.05), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${(depthAlpha * 0.94).toFixed(3)})`;
+        ctx.arc(sx2, sy2, Math.max(1.3, scaleWidth * 0.78), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(224, 242, 254, ${(depthAlpha * 0.82).toFixed(3)})`;
         ctx.fill();
       }
     }
 
-    // Tiny lit IC rectangular chip nodes along the ring
-    for (let n = 0; n < ring.icNodes.length; n++) {
-      const node = ring.icNodes[n];
-      const na = ringAngleBase + node.angle;
-      const nx = cx + Math.cos(na) * r;
-      const ny = cy + Math.sin(na) * r;
-      const size = Math.max(3, node.w * (1 - wrappedZ * 0.4) * 1.7);
-      ctx.save();
-      ctx.translate(nx, ny);
-      ctx.rotate(na);
-      ctx.fillStyle = `rgba(186, 230, 253, ${(depthAlpha * 0.85).toFixed(3)})`;
-      ctx.fillRect(-size * 0.5, -size * 0.28, size, size * 0.56);
-      ctx.restore();
+    // Minimal lit IC chip markers along the outer/mid rings
+    if (wrappedZ < 0.78) {
+      for (let n = 0; n < ring.icNodes.length; n++) {
+        const node = ring.icNodes[n];
+        const na = ringAngleBase + node.angle;
+        const nx = cx + Math.cos(na) * r;
+        const ny = cy + Math.sin(na) * r;
+        const size = Math.max(2.6, node.w * (1 - wrappedZ * 0.45) * 1.45);
+        ctx.save();
+        ctx.translate(nx, ny);
+        ctx.rotate(na);
+        ctx.fillStyle = `rgba(186, 230, 253, ${(depthAlpha * 0.68).toFixed(3)})`;
+        ctx.fillRect(-size * 0.5, -size * 0.24, size, size * 0.48);
+        ctx.restore();
+      }
     }
   }
 
-  // 3. Electric data pulses shooting toward the camera along the spiral trunks
+  // 3. Soft, gliding light pulses along the spiral trunks
   for (let p = 0; p < data.pulses.length; p++) {
     const pulse = data.pulses[p];
     const arm = data.armMeta[pulse.arm];
     const zHead = (pulse.zOffset - tunnelTime * pulse.speed * warpBoost) % 1;
     const zh = zHead < 0 ? zHead + 1 : zHead;
-    const zTail = Math.min(0.99, zh + pulse.length * (0.7 + warpBoost * 0.35));
+    if (zh < 0.04 || zh > 0.86) continue;
+    const zTail = Math.min(0.92, zh + pulse.length * (0.85 + warpBoost * 0.2));
 
     const rHead = projectR(zh);
     const aHead = arm.baseAngle + roll + spiralTwist * (1 - zh);
@@ -269,49 +352,85 @@ function drawSpiralCircuitPortal(ctx, width, height, tunnelTime, warpBoost, exit
     const tx = cx + Math.cos(aTail) * rTail;
     const ty = cy + Math.sin(aTail) * rTail;
 
-    const pulseAlpha = Math.sin(zh * Math.PI);
+    const pulseAlpha = Math.sin(((zh - 0.04) / 0.82) * Math.PI) * 0.82;
     const pGrad = ctx.createLinearGradient(tx, ty, hx, hy);
     pGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
     pGrad.addColorStop(
       0.65,
       pulse.isSage
-        ? `rgba(182, 196, 180, ${(pulseAlpha * 0.72).toFixed(3)})`
-        : `rgba(56, 189, 248, ${(pulseAlpha * 0.85).toFixed(3)})`
+        ? `rgba(182, 196, 180, ${(pulseAlpha * 0.65).toFixed(3)})`
+        : `rgba(56, 189, 248, ${(pulseAlpha * 0.78).toFixed(3)})`
     );
-    pGrad.addColorStop(1, `rgba(255, 255, 255, ${(pulseAlpha * 1.0).toFixed(3)})`);
+    pGrad.addColorStop(1, `rgba(255, 255, 255, ${(pulseAlpha * 0.95).toFixed(3)})`);
 
     ctx.beginPath();
     ctx.moveTo(tx, ty);
     ctx.lineTo(hx, hy);
     ctx.strokeStyle = pGrad;
-    ctx.lineWidth = pulse.width * (0.7 + (1 - zh) * 1.6);
+    ctx.lineWidth = pulse.width * (0.65 + (1 - zh) * 1.15);
     ctx.stroke();
 
-    // Glowing pulse head spark
     ctx.beginPath();
-    ctx.arc(hx, hy, Math.max(1.2, (1 - zh) * 3.4), 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255, 255, 255, ${(pulseAlpha * 0.95).toFixed(3)})`;
+    ctx.arc(hx, hy, Math.max(1.0, (1 - zh) * 2.4), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 255, 255, ${(pulseAlpha * 0.90).toFixed(3)})`;
     ctx.fill();
   }
 
-  // 4. Central vortex iris rings & exit aperture bloom
-  const innerRingR = Math.max(14, maxR * (0.045 + exitT * 0.55));
-  const bloomGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, innerRingR * 2.2);
-  bloomGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.88 + exitT * 0.12).toFixed(3)})`);
-  bloomGrad.addColorStop(0.28, `rgba(186, 230, 253, ${(0.62 - exitT * 0.15).toFixed(3)})`);
-  bloomGrad.addColorStop(0.65, 'rgba(14, 165, 233, 0.16)');
+  // 4. Drifting volumetric dust motes backlit by the portal light
+  for (let m = 0; m < data.motes.length; m++) {
+    const mote = data.motes[m];
+    const zm = (mote.zOffset - tunnelTime * mote.speed * warpBoost) % 1;
+    const wz = zm < 0 ? zm + 1 : zm;
+    if (wz < 0.04 || wz > 0.92) continue;
+
+    const r = projectR(wz) * mote.radiusFactor;
+    const a = mote.angle + rayRoll * 1.5;
+    const mx = cx + Math.cos(a) * r;
+    const my = cy + Math.sin(a) * r;
+    const twinkle = 0.55 + 0.45 * Math.sin(tunnelTime * 2.2 + mote.twinkle);
+    const ma = Math.sin(wz * Math.PI) * twinkle * 0.42;
+    const mr = mote.size * (0.6 + (1 - wz) * 1.9);
+
+    const mGrad = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 2.6);
+    mGrad.addColorStop(0, `rgba(255, 255, 255, ${ma.toFixed(3)})`);
+    mGrad.addColorStop(
+      0.4,
+      mote.isSage
+        ? `rgba(182, 196, 180, ${(ma * 0.45).toFixed(3)})`
+        : `rgba(125, 211, 252, ${(ma * 0.55).toFixed(3)})`
+    );
+    mGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = mGrad;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr * 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Crisp hollow central aperture ring + soft volumetric exit bloom
+  const coreR = Math.max(18, maxR * (0.045 + exitT * 0.42));
+  const bloomGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 3.0);
+  bloomGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.82 + exitT * 0.16).toFixed(3)})`);
+  bloomGrad.addColorStop(0.18, `rgba(224, 242, 254, ${(0.48 + exitT * 0.12).toFixed(3)})`);
+  bloomGrad.addColorStop(0.42, `rgba(56, 189, 248, ${(0.20 - exitT * 0.04).toFixed(3)})`);
   bloomGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
   ctx.fillStyle = bloomGrad;
   ctx.beginPath();
-  ctx.arc(cx, cy, innerRingR * 2.2, 0, Math.PI * 2);
+  ctx.arc(cx, cy, coreR * 3.0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Subtle precision iris halo around the aperture
+  ctx.beginPath();
+  ctx.arc(cx, cy, coreR * 1.15, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(224, 242, 254, ${(0.45 * (1 - exitT * 0.7)).toFixed(3)})`;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
 
   ctx.restore();
 
-  // Crisp vignette edge framing the tunnel during flight
-  const vig = ctx.createRadialGradient(cx, cy, maxR * 0.25, cx, cy, maxR * 0.96);
+  // Clean atmospheric vignette framing the tunnel depth
+  const vig = ctx.createRadialGradient(cx, cy, maxR * 0.28, cx, cy, maxR * 0.98);
   vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vig.addColorStop(1, `rgba(4, 7, 11, ${(0.72 * (1 - exitT)).toFixed(3)})`);
+  vig.addColorStop(1, `rgba(3, 6, 10, ${(0.76 * (1 - exitT * 0.9)).toFixed(3)})`);
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, width, height);
 }
@@ -739,6 +858,8 @@ export default function MobileEyePortalIntro({ onPortalOpen, onComplete }) {
   const hudTextRef = useRef(null);
   const hudBarRef = useRef(null);
   const flashRef = useRef(null);
+  const eyeBeamRef = useRef(null);
+  const stageVolumetricRef = useRef(null);
   const finishedRef = useRef(false);
   const portalOpenedRef = useRef(false);
 
@@ -791,29 +912,44 @@ export default function MobileEyePortalIntro({ onPortalOpen, onComplete }) {
       const s = samplePortalIntro(elapsed);
 
       // Gentle alive hover bob during Act 1, settles smoothly as we zoom
-      const bobY = Math.sin(elapsed * 2.6) * 5 * (1 - s.zoomPull);
+      const bobY = Math.sin(elapsed * 2.0) * 5 * (1 - s.zoomPull);
 
-      // 1. Robot eye blink & right-eye cyber-iris awakening
+      // 1. Robot eye blink & deliberate right-eye cyber-iris awakening
       if (eyeGroupRef.current) {
         eyeGroupRef.current.style.transform = `scaleY(${s.blinkScale.toFixed(3)})`;
       }
       if (leftArchEyeRef.current) {
-        leftArchEyeRef.current.style.opacity = `${(1 - s.irisWake * 0.45).toFixed(3)}`;
+        leftArchEyeRef.current.style.opacity = `${(1 - s.irisWake * 0.50).toFixed(3)}`;
       }
       if (rightArchEyeRef.current) {
-        rightArchEyeRef.current.style.opacity = `${Math.max(0, 1 - s.irisWake * 1.4).toFixed(3)}`;
+        rightArchEyeRef.current.style.opacity = `${Math.max(0, 1 - s.irisWake * 1.45).toFixed(3)}`;
       }
       if (mouthRef.current) {
         mouthRef.current.style.opacity = `${(1 - s.irisWake * 0.85).toFixed(3)}`;
       }
       if (rightIrisRef.current) {
-        const irisSpin = elapsed * 145 + s.zoomRaw * 220;
-        const irisScale = 0.25 + easeOutCubic(s.irisWake) * 0.85;
+        const irisSpin = elapsed * 88 + s.zoomRaw * 165;
+        const irisScale = 0.28 + easeOutCubic(s.irisWake) * 0.82;
         rightIrisRef.current.style.opacity = `${s.irisWake.toFixed(3)}`;
         rightIrisRef.current.style.transform = `scale(${irisScale.toFixed(3)}) rotate(${irisSpin.toFixed(1)}deg)`;
       }
 
-      // 2. Camera lock & exponential zoom into the robot's right eye
+      // 1b. Volumetric optic light cone locked precisely to the robot's right eye
+      if (eyeBeamRef.current) {
+        const bx = EYE_OFFSET_X * (1 - s.zoomPull);
+        const by = EYE_OFFSET_Y * (1 - s.zoomPull) + bobY;
+        const beamScale = 0.52 + s.zoomPull * 0.85 + s.zoomRaw * 1.15;
+        const beamRot = elapsed * 18;
+        eyeBeamRef.current.style.opacity = `${(s.eyeBeam * 0.88).toFixed(3)}`;
+        eyeBeamRef.current.style.transform = `translate(calc(-50% + ${bx.toFixed(1)}px), calc(-50% + ${by.toFixed(1)}px)) scale(${beamScale.toFixed(3)}) rotate(${beamRot.toFixed(1)}deg)`;
+      }
+
+      // Gentle ambient volumetric shafts behind robot fade out cleanly into portal
+      if (stageVolumetricRef.current) {
+        stageVolumetricRef.current.style.opacity = `${(1 - s.portalIn * 0.92).toFixed(3)}`;
+      }
+
+      // 2. Camera lock & slow exponential zoom into the robot's right eye
       if (robotWrapRef.current) {
         const tx = -EYE_OFFSET_X * s.zoomPull;
         const ty = -EYE_OFFSET_Y * s.zoomPull + bobY;
@@ -823,8 +959,8 @@ export default function MobileEyePortalIntro({ onPortalOpen, onComplete }) {
 
       // 3. Spiral circuit portal emerges from inside the eye aperture
       if (portalWrapRef.current) {
-        const clipR = Math.pow(s.portalIn, 1.35) * 140;
-        portalWrapRef.current.style.opacity = `${Math.min(1, s.portalIn * 1.15).toFixed(3)}`;
+        const clipR = Math.pow(s.portalIn, 1.25) * 145;
+        portalWrapRef.current.style.opacity = `${Math.min(1, s.portalIn * 1.12).toFixed(3)}`;
         portalWrapRef.current.style.clipPath =
           s.portalIn >= 0.99
             ? 'none'
@@ -843,29 +979,29 @@ export default function MobileEyePortalIntro({ onPortalOpen, onComplete }) {
         );
       }
 
-      // 4. Subtle cyan-white bloom flash as portal opens out to the website
+      // 4. Soft volumetric bloom flare as portal opens out to the card shadows
       if (flashRef.current) {
         const flashPeak =
           s.portalExit > 0
-            ? Math.sin(Math.min(1, s.portalExit) * Math.PI) * 0.42
+            ? Math.sin(Math.min(1, s.portalExit) * Math.PI) * 0.50
             : 0;
         flashRef.current.style.opacity = `${flashPeak.toFixed(3)}`;
       }
 
-      // 5. Status telemetry text & progress bar
+      // 5. Status telemetry text & progress bar synced to slower timeline
       if (hudTextRef.current) {
-        if (elapsed < 0.46) {
+        if (elapsed < 0.80) {
           hudTextRef.current.textContent = 'NEX-01 // INITIALIZING OPTIC LINK';
-        } else if (elapsed < 1.25) {
+        } else if (elapsed < 2.25) {
           hudTextRef.current.textContent = 'OPTIC LOCK // ENTERING CORE';
         } else {
           hudTextRef.current.textContent = 'CIRCUIT PORTAL // DECODING STREAM';
         }
-        const hudFade = 1 - Math.max(0, Math.min(1, (elapsed - 2.10) / 0.25));
+        const hudFade = 1 - Math.max(0, Math.min(1, (elapsed - 3.92) / 0.42));
         hudTextRef.current.style.opacity = `${hudFade.toFixed(3)}`;
       }
       if (hudBarRef.current) {
-        const pct = Math.min(1, elapsed / 2.28);
+        const pct = Math.min(1, elapsed / 4.25);
         hudBarRef.current.style.transform = `scaleX(${pct.toFixed(4)})`;
       }
 
@@ -917,10 +1053,22 @@ export default function MobileEyePortalIntro({ onPortalOpen, onComplete }) {
       <div
         ref={backdropRef}
         aria-hidden="true"
-        className="absolute inset-0 bg-[#0A0E10]"
+        className="absolute inset-0 bg-[#070B0E]"
       >
-        <div className="absolute inset-0 bg-facility-grid opacity-40" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.16)_0%,rgba(162,178,159,0.08)_34%,rgba(10,14,16,0)_68%)]" />
+        <div className="absolute inset-0 bg-facility-grid opacity-32" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.22)_0%,rgba(162,178,159,0.10)_34%,rgba(7,11,14,0)_70%)]" />
+      </div>
+
+      {/* Volumetric Overhead God-Rays framing the Desktop Robot */}
+      <div
+        ref={stageVolumetricRef}
+        aria-hidden="true"
+        className="portal-volumetric-stage absolute inset-0 pointer-events-none overflow-hidden"
+      >
+        <div className="portal-ray portal-ray--center" />
+        <div className="portal-ray portal-ray--left" />
+        <div className="portal-ray portal-ray--right" />
+        <div className="portal-floor-pool" />
       </div>
 
       {/* Spiral Circuit Portal Canvas (revealed from inside the robot's eye) */}
@@ -936,6 +1084,24 @@ export default function MobileEyePortalIntro({ onPortalOpen, onComplete }) {
       >
         <canvas ref={canvasRef} className="block w-full h-full" />
       </div>
+
+      {/* Dynamic Volumetric Optic Beam projecting straight from the robot's right eye */}
+      <div
+        ref={eyeBeamRef}
+        aria-hidden="true"
+        className="absolute left-1/2 top-1/2 z-[15] pointer-events-none rounded-full"
+        style={{
+          width: '320px',
+          height: '320px',
+          opacity: 0,
+          transform: 'translate(-50%, -50%) scale(0.65)',
+          willChange: 'transform, opacity',
+          background:
+            'conic-gradient(from 0deg at 50% 50%, rgba(125,211,252,0) 0deg, rgba(224,242,254,0.26) 18deg, rgba(125,211,252,0) 40deg, rgba(125,211,252,0) 90deg, rgba(186,230,253,0.22) 114deg, rgba(125,211,252,0) 142deg, rgba(125,211,252,0) 205deg, rgba(224,242,254,0.24) 228deg, rgba(125,211,252,0) 256deg, rgba(125,211,252,0) 310deg, rgba(182,196,180,0.18) 334deg, rgba(125,211,252,0) 360deg)',
+          maskImage: 'radial-gradient(circle at center, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 45%, transparent 72%)',
+          WebkitMaskImage: 'radial-gradient(circle at center, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 45%, transparent 72%)',
+        }}
+      />
 
       {/* Desktop Companion Robot (NEX-01) */}
       <div
@@ -957,7 +1123,7 @@ export default function MobileEyePortalIntro({ onPortalOpen, onComplete }) {
         />
       </div>
 
-      {/* Subtle Exit Bloom Flash */}
+      {/* Soft Volumetric Exit Bloom Flare */}
       <div
         ref={flashRef}
         aria-hidden="true"
@@ -965,7 +1131,7 @@ export default function MobileEyePortalIntro({ onPortalOpen, onComplete }) {
         style={{
           opacity: 0,
           background:
-            'radial-gradient(circle at 50% 50%, rgba(255,255,255,0.95) 0%, rgba(186,230,253,0.65) 38%, rgba(14,165,233,0.15) 75%, rgba(4,7,11,0) 100%)',
+            'radial-gradient(circle at 50% 48%, rgba(255,255,255,0.92) 0%, rgba(186,230,253,0.58) 32%, rgba(56,189,248,0.22) 60%, rgba(3,6,10,0) 88%)',
         }}
       />
 

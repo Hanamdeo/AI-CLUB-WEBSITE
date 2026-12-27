@@ -104,29 +104,31 @@ test('scrambleText preserves exact length and whitespace and restores verbatim a
   assert.equal(scrambleText(original, 1.0, 12, 7), original);
 });
 
-test('samplePortalIntro sequences robot hold, eye zoom, spiral circuit portal, and exit handoff cleanly', () => {
+test('samplePortalIntro sequences robot hold, eye zoom, volumetric spiral circuit portal, and exit handoff cleanly', () => {
   const start = samplePortalIntro(0);
   assert.equal(start.zoomScale, 1);
   assert.equal(start.portalIn, 0);
+  assert.equal(start.eyeBeam, 0);
   assert.equal(start.shouldOpenWebsite, false);
   assert.equal(start.isDone, false);
 
-  const blink = samplePortalIntro(0.39);
+  const blink = samplePortalIntro(0.61);
   assert.ok(blink.blinkScale < 0.25, `expected mid-blink eye squash, got ${blink.blinkScale}`);
 
-  const eyeLock = samplePortalIntro(0.75);
-  assert.ok(eyeLock.irisWake > 0.85, `expected cyber iris awake before zoom, got ${eyeLock.irisWake}`);
+  const eyeLock = samplePortalIntro(1.30);
+  assert.ok(eyeLock.irisWake > 0.9, `expected cyber iris awake before zoom, got ${eyeLock.irisWake}`);
+  assert.ok(eyeLock.eyeBeam > 0.5, `expected volumetric eye beam glowing, got ${eyeLock.eyeBeam}`);
 
-  const midZoom = samplePortalIntro(1.22);
+  const midZoom = samplePortalIntro(2.22);
   assert.ok(midZoom.zoomScale > 3, `expected dramatic zoom into eye, got ${midZoom.zoomScale}`);
-  assert.ok(midZoom.portalIn > 0.5 && midZoom.portalIn < 1, `expected portal aperture opening, got ${midZoom.portalIn}`);
+  assert.ok(midZoom.portalIn > 0.3 && midZoom.portalIn < 1, `expected portal aperture opening, got ${midZoom.portalIn}`);
 
-  const tunnel = samplePortalIntro(1.9);
+  const tunnel = samplePortalIntro(3.3);
   assert.equal(tunnel.portalIn, 1);
   assert.ok(tunnel.robotOpacity <= 0.01);
-  assert.ok(tunnel.warpBoost > 1.5);
+  assert.ok(tunnel.warpBoost > 1.2);
 
-  const open = samplePortalIntro(PORTAL_TIMELINE.exitStart + 0.02);
+  const open = samplePortalIntro(PORTAL_TIMELINE.exitStart + 0.05);
   assert.equal(open.shouldOpenWebsite, true);
   assert.ok(open.overlayOpacity > 0.5 && open.overlayOpacity <= 1);
 

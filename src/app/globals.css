@@ -1118,19 +1118,19 @@ button, a {
   }
 
   .mobile-tri-panel--tl.is-closed {
-    animation: triCloseTL 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: triCloseTL 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
   .mobile-tri-panel--br.is-closed {
-    animation: triCloseBR 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: triCloseBR 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
   .mobile-tri-panel--tl.is-opening {
-    animation: triOpenTL 0.48s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+    animation: triOpenTL 0.72s cubic-bezier(0.65, 0, 0.35, 1) forwards;
   }
 
   .mobile-tri-panel--br.is-opening {
-    animation: triOpenBR 0.48s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+    animation: triOpenBR 0.72s cubic-bezier(0.65, 0, 0.35, 1) forwards;
   }
 
   .mobile-tri-grid {
@@ -1166,7 +1166,7 @@ button, a {
     background: linear-gradient(90deg, transparent 0%, rgba(125, 211, 252, 0.9) 25%, #FFFFFF 50%, rgba(125, 211, 252, 0.9) 75%, transparent 100%);
     box-shadow: 0 0 18px rgba(56, 189, 248, 0.85), 0 0 38px rgba(56, 189, 248, 0.4);
     opacity: 0;
-    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+    transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
   }
 
   .mobile-tri-seam.is-lit {
@@ -1192,7 +1192,7 @@ button, a {
     text-transform: uppercase;
     color: #E0F2FE;
     opacity: 0;
-    transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.34s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .mobile-tri-badge.is-visible {

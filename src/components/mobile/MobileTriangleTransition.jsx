@@ -42,7 +42,7 @@ export default function MobileTriangleTransition() {
     schedule(() => {
       setPhase('idle');
       setTargetLabel('');
-    }, 520);
+    }, 780);
   };
 
   useEffect(() => {
@@ -66,14 +66,14 @@ export default function MobileTriangleTransition() {
       // Once triangles lock together, hold briefly while route renders
       schedule(() => {
         setPhase((prev) => (prev === 'closing' ? 'hold' : prev));
-      }, 360);
+      }, 580);
 
       // Guaranteed failsafe reveal so triangles never stay stuck over the page
       schedule(() => {
         if (pendingPathRef.current) {
           beginReveal();
         }
-      }, 1100);
+      }, 1900);
     };
 
     window.addEventListener('mobile-triangle-navigate', onNavigate);
@@ -89,8 +89,8 @@ export default function MobileTriangleTransition() {
     lastPathRef.current = pathname;
 
     if (phase === 'closing' || phase === 'hold') {
-      // Wait just long enough for the triangles to kiss cleanly before parting
-      const waitMs = phase === 'closing' ? 210 : 80;
+      // Wait long enough for both triangles to kiss and display the route badge before parting
+      const waitMs = phase === 'closing' ? 460 : 260;
       clearTimers();
       schedule(() => {
         beginReveal();

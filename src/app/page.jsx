@@ -16,6 +16,9 @@ const ServerBladeModal = dynamic(() => import('@/components/ui/ServerBladeModal'
 const MobileSwarmExperience = dynamic(() => import('@/components/mobile/MobileSwarmExperience'), {
   ssr: false,
 });
+const MobileEyePortalIntro = dynamic(() => import('@/components/mobile/MobileEyePortalIntro'), {
+  ssr: false,
+});
 const AnnouncementsPopup = dynamic(() => import('@/components/ui/AnnouncementsPopup'), {
   ssr: false,
 });
@@ -127,6 +130,8 @@ export default function Home() {
   const [hasWebGL, setHasWebGL] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [isIntro, setIsIntro] = useState(false);
+  const [showMobilePortal, setShowMobilePortal] = useState(false);
+  const [mobilePortalPhase, setMobilePortalPhase] = useState('done');
   const [activeZoneIndex, setActiveZoneIndex] = useState(0);
   const [activeSection, setActiveSection] = useState('entry');
 
@@ -189,8 +194,12 @@ export default function Home() {
     };
     window.addEventListener('resize', handleResize, { passive: true });
 
-    if (!isMobile && !hasGlobalIntroPlayed && !isBot) {
+    if (!hasGlobalIntroPlayed && !isBot) {
       setIsIntro(true);
+      if (isMobile) {
+        setShowMobilePortal(true);
+        setMobilePortalPhase('holding');
+      }
     }
     // Skip creating a throwaway WebGL context on mobile devices (saves 50-300ms + GPU VRAM)
     const canRunWebGL = isMobile ? false : checkWebGLSupport();
@@ -369,10 +378,36 @@ export default function Home() {
     return () => window.removeEventListener('facility-navigate', handleFacilityNav);
   }, [handleNavigateToZone, handleNavigateToSection]);
 
+  const handleMobilePortalOpen = useCallback((skipped = false) => {
+    if (skipped) {
+      hasGlobalIntroPlayed = true;
+      setMobilePortalPhase('done');
+      setShowMobilePortal(false);
+      setIsIntro(false);
+    } else {
+      setMobilePortalPhase('revealing');
+    }
+  }, []);
+
+  const handleMobilePortalOverlayDone = useCallback((skipped = false) => {
+    setShowMobilePortal(false);
+    if (skipped) {
+      hasGlobalIntroPlayed = true;
+      setMobilePortalPhase('done');
+      setIsIntro(false);
+    }
+  }, []);
+
+  const handleMobileRevealComplete = useCallback(() => {
+    hasGlobalIntroPlayed = true;
+    setMobilePortalPhase('done');
+    setIsIntro(false);
+  }, []);
+
   return (
     <main id="main-content" className="relative bg-graphite text-ivory selection:bg-sage selection:text-graphite min-h-screen">
-      {/* Cinematic Architectural Startup Animation */}
-      {mounted && isIntro && (
+      {/* Cinematic Architectural Startup Animation (Desktop) */}
+      {mounted && !isMobileDevice && isIntro && (
         <StartupIntro
           onComplete={() => {
             hasGlobalIntroPlayed = true;
@@ -381,6 +416,14 @@ export default function Home() {
               scrollTriggerRef.current?.refresh();
             }, 100);
           }}
+        />
+      )}
+
+      {/* Creative Robot-Eye -> Spiral Circuit Portal Intro (Mobile) */}
+      {mounted && isMobileDevice && showMobilePortal && (
+        <MobileEyePortalIntro
+          onPortalOpen={handleMobilePortalOpen}
+          onComplete={handleMobilePortalOverlayDone}
         />
       )}
 
@@ -473,6 +516,8 @@ export default function Home() {
           scrollProgressRef={scrollProgressRef}
           onZoneChange={handleMobileZoneChange}
           onRegisterNavigator={handleRegisterMobileNavigator}
+          portalPhase={mobilePortalPhase}
+          onRevealComplete={handleMobileRevealComplete}
           renderZones={({ zoneIds }) => (
             <>
               <div id={zoneIds[0]} data-swarm-zone data-zone-index="0" className="w-full">

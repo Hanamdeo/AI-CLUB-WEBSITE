@@ -10,6 +10,12 @@ import {
   stepSpring,
 } from '../src/components/mobile/mobileMath.js';
 import { scrambleText } from '../src/components/mobile/asciiScramble.js';
+import {
+  PORTAL_TIMELINE,
+  samplePortalIntro,
+  computeRevealStage,
+  computeStaggeredReveal,
+} from '../src/components/mobile/mobileIntroMath.js';
 
 test('projectPoint returns exact untransformed coordinates when tilt is 0', () => {
   const p = projectPoint(120, 480, 200, 0, 390, 844);
@@ -96,4 +102,47 @@ test('scrambleText preserves exact length and whitespace and restores verbatim a
 
   assert.equal(scrambleText(original, 0.90, 8, 7), original);
   assert.equal(scrambleText(original, 1.0, 12, 7), original);
+});
+
+test('samplePortalIntro sequences robot hold, eye zoom, spiral circuit portal, and exit handoff cleanly', () => {
+  const start = samplePortalIntro(0);
+  assert.equal(start.zoomScale, 1);
+  assert.equal(start.portalIn, 0);
+  assert.equal(start.shouldOpenWebsite, false);
+  assert.equal(start.isDone, false);
+
+  const blink = samplePortalIntro(0.39);
+  assert.ok(blink.blinkScale < 0.25, `expected mid-blink eye squash, got ${blink.blinkScale}`);
+
+  const eyeLock = samplePortalIntro(0.75);
+  assert.ok(eyeLock.irisWake > 0.85, `expected cyber iris awake before zoom, got ${eyeLock.irisWake}`);
+
+  const midZoom = samplePortalIntro(1.22);
+  assert.ok(midZoom.zoomScale > 3, `expected dramatic zoom into eye, got ${midZoom.zoomScale}`);
+  assert.ok(midZoom.portalIn > 0.5 && midZoom.portalIn < 1, `expected portal aperture opening, got ${midZoom.portalIn}`);
+
+  const tunnel = samplePortalIntro(1.9);
+  assert.equal(tunnel.portalIn, 1);
+  assert.ok(tunnel.robotOpacity <= 0.01);
+  assert.ok(tunnel.warpBoost > 1.5);
+
+  const open = samplePortalIntro(PORTAL_TIMELINE.exitStart + 0.02);
+  assert.equal(open.shouldOpenWebsite, true);
+  assert.ok(open.overlayOpacity > 0.5 && open.overlayOpacity <= 1);
+
+  const end = samplePortalIntro(PORTAL_TIMELINE.exitEnd + 0.05);
+  assert.equal(end.isDone, true);
+  assert.equal(end.overlayOpacity, 0);
+});
+
+test('computeRevealStage follows strict card-shadow -> text-shadow -> ascii -> settling -> done order', () => {
+  assert.equal(computeRevealStage(0), 'hidden');
+  assert.equal(computeRevealStage(0.18), 'card-shadow');
+  assert.equal(computeRevealStage(0.45), 'text-shadow');
+  assert.equal(computeRevealStage(0.75), 'ascii');
+  assert.equal(computeRevealStage(0.95), 'settling');
+  assert.equal(computeRevealStage(1), 'done');
+
+  assert.ok(computeStaggeredReveal(0.25, 0) > computeStaggeredReveal(0.25, 1));
+  assert.equal(computeStaggeredReveal(1, 3), 1);
 });

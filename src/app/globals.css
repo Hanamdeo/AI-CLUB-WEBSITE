@@ -692,6 +692,185 @@ button, a {
   .mobile-swarm-stage .glass-panel p {
     filter: none !important;
   }
+
+  /* 9. Post-portal layered materialization stages:
+        hidden -> card-shadow -> text-shadow -> ascii -> settling */
+  .mobile-swarm-stage[data-portal-phase='holding'] [data-swarm-zone] {
+    opacity: 0;
+  }
+
+  .mobile-swarm-stage[data-portal-phase='holding'] [data-swarm-zone] .glass-panel,
+  .mobile-swarm-stage[data-portal-phase='holding'] [data-swarm-zone] .glass-card {
+    opacity: 0 !important;
+  }
+
+  /* Keep below-fold peeking zones aligned with the reveal choreography (never flash white early) */
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='hidden'] [data-swarm-zone]:not(#zone-mobile-arrival),
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='card-shadow'] [data-swarm-zone]:not(#zone-mobile-arrival) {
+    opacity: 0 !important;
+    transition: opacity 0.45s ease;
+  }
+
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='text-shadow'] [data-swarm-zone]:not(#zone-mobile-arrival) {
+    opacity: 0.14 !important;
+    transition: opacity 0.45s ease;
+  }
+
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='ascii'] [data-swarm-zone]:not(#zone-mobile-arrival),
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='settling'] [data-swarm-zone]:not(#zone-mobile-arrival) {
+    transition: opacity 0.45s ease;
+  }
+
+  /* Keep Zone 1 mascot avatar & outer sector header synced with the card-shadow/text-shadow reveal */
+  .mobile-swarm-stage[data-portal-phase='revealing'] #zone-mobile-arrival [role='img'] {
+    opacity: 0;
+    filter: brightness(0.12) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.92));
+    transition: opacity 0.48s ease, filter 0.55s ease;
+  }
+
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='hidden'] #zone-mobile-arrival [role='img'],
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='card-shadow'] #zone-mobile-arrival [role='img'],
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='hidden'] #zone-mobile-arrival > section > div:last-child > div:first-child,
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='card-shadow'] #zone-mobile-arrival > section > div:last-child > div:first-child {
+    opacity: 0 !important;
+    transition: opacity 0.35s ease;
+  }
+
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='text-shadow'] #zone-mobile-arrival > section > div:last-child > div:first-child {
+    opacity: 0.38;
+    color: transparent !important;
+    text-shadow: 0 0 10px rgba(186, 230, 253, 0.42);
+    transition: opacity 0.35s ease;
+  }
+
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='text-shadow'] #zone-mobile-arrival [role='img'] {
+    opacity: 0.36;
+    filter: brightness(0.24) drop-shadow(0 0 18px rgba(125, 211, 252, 0.42));
+  }
+
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='ascii'] #zone-mobile-arrival [role='img'],
+  .mobile-swarm-stage[data-portal-phase='revealing'][data-hero-stage='settling'] #zone-mobile-arrival [role='img'] {
+    opacity: 1;
+    filter: brightness(1) drop-shadow(0 0 16px rgba(56, 189, 248, 0.32));
+  }
+
+  /* STAGE 1: Pure shadow / dark volumetric silhouette of the card */
+  .mobile-swarm-stage [data-intro-stage='card-shadow'].glass-panel,
+  .mobile-swarm-stage [data-intro-stage='card-shadow'].glass-card {
+    background-color: rgba(6, 10, 14, 0.88) !important;
+    background-image: linear-gradient(
+      180deg,
+      rgba(20, 28, 36, 0.24) 0%,
+      rgba(4, 7, 10, 0.90) 100%
+    ) !important;
+    border-color: rgba(186, 230, 253, 0.08) !important;
+    box-shadow:
+      0 26px 56px rgba(0, 0, 0, 0.92),
+      0 0 0 1px rgba(255, 255, 255, 0.04),
+      0 0 38px rgba(56, 189, 248, 0.09),
+      inset 0 18px 34px rgba(0, 0, 0, 0.65) !important;
+    transition:
+      background-color 0.32s ease,
+      border-color 0.32s ease,
+      box-shadow 0.38s ease !important;
+  }
+
+  .mobile-swarm-stage [data-intro-stage='card-shadow'] * {
+    color: transparent !important;
+    text-shadow: none !important;
+    border-color: transparent !important;
+  }
+
+  .mobile-swarm-stage [data-intro-stage='card-shadow'] img,
+  .mobile-swarm-stage [data-intro-stage='card-shadow'] svg,
+  .mobile-swarm-stage [data-intro-stage='card-shadow'] button > span,
+  .mobile-swarm-stage [data-intro-stage='card-shadow'] .rounded-full {
+    opacity: 0 !important;
+  }
+
+  .mobile-swarm-stage [data-intro-stage='card-shadow'] button {
+    background: rgba(0, 0, 0, 0.38) !important;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.72) !important;
+  }
+
+  /* STAGE 2: Ghostly shadows of the texts materialize inside the card shadow */
+  .mobile-swarm-stage [data-intro-stage='text-shadow'].glass-panel,
+  .mobile-swarm-stage [data-intro-stage='text-shadow'].glass-card {
+    background-color: rgba(10, 15, 20, 0.93) !important;
+    background-image: linear-gradient(
+      180deg,
+      rgba(26, 36, 46, 0.28) 0%,
+      rgba(8, 12, 16, 0.94) 100%
+    ) !important;
+    border-color: rgba(186, 230, 253, 0.16) !important;
+    box-shadow:
+      0 22px 48px rgba(0, 0, 0, 0.86),
+      0 0 28px rgba(56, 189, 248, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] h1,
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] h2,
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] h3,
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] p,
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] span,
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] a,
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] button {
+    color: transparent !important;
+    text-shadow:
+      0 0 11px rgba(186, 230, 253, 0.42),
+      0 4px 10px rgba(148, 163, 184, 0.28),
+      0 8px 18px rgba(0, 0, 0, 0.95) !important;
+    transition: text-shadow 0.26s ease, color 0.26s ease !important;
+  }
+
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] h1 {
+    text-shadow:
+      0 0 18px rgba(186, 230, 253, 0.54),
+      0 6px 14px rgba(148, 163, 184, 0.34),
+      0 12px 22px rgba(0, 0, 0, 0.98) !important;
+  }
+
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] img,
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] svg {
+    opacity: 0.26 !important;
+    filter: brightness(0.35) drop-shadow(0 0 8px rgba(186, 230, 253, 0.45)) !important;
+  }
+
+  .mobile-swarm-stage [data-intro-stage='text-shadow'] button {
+    background: rgba(14, 22, 30, 0.72) !important;
+    border-color: rgba(186, 230, 253, 0.22) !important;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.78), 0 0 14px rgba(56, 189, 248, 0.14) !important;
+  }
+
+  /* STAGE 3: Lit ASCII processing code decodes out of the text shadows */
+  .mobile-swarm-stage [data-intro-stage='ascii'] h1,
+  .mobile-swarm-stage [data-intro-stage='ascii'] h2,
+  .mobile-swarm-stage [data-intro-stage='ascii'] h3,
+  .mobile-swarm-stage [data-intro-stage='ascii'] p,
+  .mobile-swarm-stage [data-intro-stage='ascii'] span,
+  .mobile-swarm-stage [data-intro-stage='ascii'] a,
+  .mobile-swarm-stage [data-intro-stage='ascii'] button {
+    color: rgba(206, 239, 255, 0.94) !important;
+    text-shadow: 0 0 10px rgba(56, 189, 248, 0.48) !important;
+  }
+
+  .mobile-swarm-stage [data-intro-stage='ascii'] img,
+  .mobile-swarm-stage [data-intro-stage='ascii'] svg {
+    opacity: 0.88 !important;
+    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.35)) !important;
+  }
+
+  /* STAGE 4: Smooth settle into final native obsidian-glass card styling */
+  .mobile-swarm-stage [data-intro-stage='settling'] h1,
+  .mobile-swarm-stage [data-intro-stage='settling'] h2,
+  .mobile-swarm-stage [data-intro-stage='settling'] h3,
+  .mobile-swarm-stage [data-intro-stage='settling'] p,
+  .mobile-swarm-stage [data-intro-stage='settling'] span,
+  .mobile-swarm-stage [data-intro-stage='settling'] a,
+  .mobile-swarm-stage [data-intro-stage='settling'] button {
+    transition: color 0.22s ease, text-shadow 0.22s ease !important;
+  }
 }
 
 

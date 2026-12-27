@@ -13,6 +13,11 @@ import {
   stepSpring,
 } from './mobileMath';
 import { collectScrambleNodes, scrambleText } from './asciiScramble';
+import {
+  REVEAL_DURATION_SEC,
+  computeRevealStage,
+  computeStaggeredReveal,
+} from './mobileIntroMath';
 
 const ZONE_IDS = ['entry', 'featured', 'community', 'research', 'projects', 'discovery'];
 const ZONE_DOM_IDS = [
@@ -66,6 +71,8 @@ export default function MobileSwarmExperience({
   onZoneChange,
   onRegisterNavigator,
   renderZones,
+  portalPhase = 'done',
+  onRevealComplete,
 }) {
   const spacerRef = useRef(null);
   const stageRef = useRef(null);
@@ -83,10 +90,31 @@ export default function MobileSwarmExperience({
   const lastHapticRef = useRef(0);
   const activeZoneIdxRef = useRef(0);
   const onZoneChangeRef = useRef(onZoneChange);
+  const portalPhaseRef = useRef(portalPhase);
+  const revealStartRef = useRef(0);
+  const revealCompletedRef = useRef(false);
+  const onRevealCompleteRef = useRef(onRevealComplete);
 
   useEffect(() => {
     onZoneChangeRef.current = onZoneChange;
   }, [onZoneChange]);
+
+  useEffect(() => {
+    onRevealCompleteRef.current = onRevealComplete;
+  }, [onRevealComplete]);
+
+  useEffect(() => {
+    portalPhaseRef.current = portalPhase;
+    if (stageRef.current) {
+      stageRef.current.setAttribute('data-portal-phase', portalPhase);
+    }
+    if (portalPhase === 'revealing') {
+      revealStartRef.current = performance.now();
+      revealCompletedRef.current = false;
+    } else if (portalPhase === 'done' && stageRef.current) {
+      stageRef.current.removeAttribute('data-hero-stage');
+    }
+  }, [portalPhase]);
 
   useEffect(() => {
     isFlatModeRef.current = isFlatMode;
@@ -398,11 +426,28 @@ export default function MobileSwarmExperience({
 
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      introTime += dt;
+      const activePortalPhase = portalPhaseRef.current;
+      const isPortalHolding = activePortalPhase === 'holding';
+      const isPortalRevealing = activePortalPhase === 'revealing';
+
+      if (!isPortalHolding && !isPortalRevealing) {
+        introTime += dt;
+      }
 
       const rawScrollY = window.scrollY || document.documentElement.scrollTop || 0;
       const maxScroll = Math.max(1, docHeight - vpH);
       const scrollProgress = clamp(rawScrollY / maxScroll, 0, 1);
+
+      let globalReveal = 1;
+      if (isPortalHolding) {
+        globalReveal = 0;
+      } else if (isPortalRevealing) {
+        const revElapsed = Math.max(0, (now - revealStartRef.current) / 1000);
+        globalReveal = clamp(revElapsed / REVEAL_DURATION_SEC, 0, 1);
+        if (reducedMotion || rawScrollY > 48) {
+          globalReveal = 1;
+        }
+      }
 
       if (scrollProgressRef) {
         scrollProgressRef.current = scrollProgress;
@@ -462,11 +507,20 @@ export default function MobileSwarmExperience({
       const introProgress = reducedMotion ? 1 : clamp(0.04 + (introTime / 1.05) * 0.96, 0, 1);
       const nearBottomBoost = rawScrollY >= maxScroll - 48;
 
-      // Throttle ASCII text decode to ~15fps for crisp, low-overhead terminal feel
-      const shouldStepAscii = now - lastAsciiTime >= 66;
+      // Throttle ASCII text decode to ~18fps during portal reveal / ~15fps during scroll
+      const asciiStepMs = isPortalRevealing ? 54 : 66;
+      const shouldStepAscii = now - lastAsciiTime >= asciiStepMs;
       if (shouldStepAscii) {
         lastAsciiTime = now;
         asciiTick += 1;
+      }
+
+      if (stageRef.current) {
+        if (isPortalHolding) {
+          stageRef.current.setAttribute('data-hero-stage', 'card-shadow');
+        } else if (isPortalRevealing) {
+          stageRef.current.setAttribute('data-hero-stage', computeRevealStage(globalReveal));
+        }
       }
 
       let activeZone = 0;
@@ -551,6 +605,83 @@ export default function MobileSwarmExperience({
         const card = cards[i];
         const topInVp = card.rect.y - smoothedScrollY;
 
+        // Dedicated post-portal Zone 1 materialization:
+        //   0.00-0.34: card-shadow  (only dark floating card silhouette)
+        //   0.34-0.62: text-shadow  (ghostly word shadows emerge inside the card)
+        //   0.62-0.90: ascii        (lit ASCII glyphs scramble & decode left-to-right)
+        //   0.90-1.00: settling     (lock real characters & restore final styling)
+        if (card.zoneIndex === 0 && (isPortalHolding || isPortalRevealing)) {
+          const cardReveal = isPortalHolding
+            ? 0
+            : computeStaggeredReveal(globalReveal, card.cardOrder);
+          const stage = computeRevealStage(cardReveal);
+
+          if (card.introStage !== stage) {
+            card.introStage = stage;
+            if (stage === 'hidden') {
+              card.el.setAttribute('data-intro-stage', 'card-shadow');
+            } else if (stage === 'done') {
+              card.el.removeAttribute('data-intro-stage');
+            } else {
+              card.el.setAttribute('data-intro-stage', stage);
+            }
+          }
+
+          card.progress = cardReveal;
+          card.appliedBucket = -1;
+
+          if (isPortalHolding) {
+            card.el.style.transformOrigin = '50% 50%';
+            card.el.style.willChange = 'transform, opacity';
+            card.el.style.opacity = '0';
+            card.el.style.transform = 'translate3d(0, 18px, 0) scale3d(0.955, 0.955, 1)';
+            restoreCardText(card);
+          } else if (stage === 'done') {
+            resetCardStyles(card.el);
+            restoreCardText(card);
+          } else {
+            const riseT = easeOutCubic(clamp(cardReveal / 0.30, 0, 1));
+            const liftY = lerp(18, 0, riseT);
+            const sc = lerp(0.955, 1, riseT);
+            const op = stage === 'card-shadow' ? lerp(0.18, 0.96, riseT) : 1;
+
+            card.el.style.transformOrigin = '50% 50%';
+            card.el.style.willChange = 'transform, opacity';
+            card.el.style.opacity = op.toFixed(3);
+            card.el.style.transform = `translate3d(0, ${liftY.toFixed(1)}px, 0) scale3d(${sc.toFixed(4)}, ${sc.toFixed(4)}, 1)`;
+
+            if (stage === 'ascii' && card.textNodes.length > 0) {
+              // Step ASCII immediately on stage entry & each throttled tick
+              const asciiP = clamp((cardReveal - 0.62) / 0.28, 0, 0.899);
+              if (shouldStepAscii || card.textRestored) {
+                for (let t = 0; t < card.textNodes.length; t++) {
+                  const entry = card.textNodes[t];
+                  const scrambled = scrambleText(entry.original, asciiP, asciiTick, entry.seed);
+                  if (entry.node.nodeValue !== scrambled) {
+                    entry.node.nodeValue = scrambled;
+                  }
+                }
+                card.textRestored = false;
+              }
+            } else {
+              // During card-shadow, text-shadow, and settling, keep exact original words
+              // so transparent+text-shadow renders the exact silhouette of the real text.
+              restoreCardText(card);
+            }
+          }
+
+          if (card.zoneIndex === activeZone) {
+            visibleBuildSum += cardReveal;
+            visibleBuildCount += 1;
+          }
+          continue;
+        }
+
+        if (card.introStage) {
+          card.introStage = '';
+          card.el.removeAttribute('data-intro-stage');
+        }
+
         // Starts exploding from a corner dot near bottom of screen;
         // fully snapped & crisp before reaching the reading center!
         const startLine = vpH * 0.96;
@@ -599,6 +730,17 @@ export default function MobileSwarmExperience({
             card.textRestored = false;
           }
         }
+      }
+
+      if (isPortalRevealing && globalReveal >= 1 && !revealCompletedRef.current) {
+        revealCompletedRef.current = true;
+        introTime = 2; // Ensure hero cards stay settled at progress = 1 after handoff
+        portalPhaseRef.current = 'done';
+        if (stageRef.current) {
+          stageRef.current.setAttribute('data-portal-phase', 'done');
+          stageRef.current.removeAttribute('data-hero-stage');
+        }
+        onRevealCompleteRef.current?.();
       }
 
       if (activeZone !== activeZoneIdxRef.current) {
@@ -656,6 +798,7 @@ export default function MobileSwarmExperience({
         z.el.style.zIndex = '';
       });
       cards.forEach((c) => {
+        c.el.removeAttribute('data-intro-stage');
         resetCardStyles(c.el);
         restoreCardText(c);
       });
@@ -687,6 +830,7 @@ export default function MobileSwarmExperience({
       {/* 3. Fixed 3D Perspective Stage holding the tilted scrolling page plane & CSS blueprint grid */}
       <div
         ref={stageRef}
+        data-portal-phase={portalPhase}
         className="mobile-swarm-stage fixed inset-0 z-10 overflow-hidden pointer-events-none"
         style={{
           perspective: `${PERSPECTIVE_PX}px`,

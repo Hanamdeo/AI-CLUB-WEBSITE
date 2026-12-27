@@ -979,6 +979,226 @@ button, a {
   .mobile-swarm-stage [data-intro-stage='settling'] button {
     transition: color 0.42s ease, text-shadow 0.42s ease !important;
   }
+
+  /* 10. Alternating Left / Right first-load panel slide-in (zero-tilt mobile stack) */
+  .mobile-stack-card[data-panel-entered='false'] {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+
+  .mobile-stack-card[data-panel-slide='left'][data-panel-entered='false'] {
+    transform: translate3d(-58px, 0, 0) scale3d(0.97, 0.97, 1) !important;
+  }
+
+  .mobile-stack-card[data-panel-slide='right'][data-panel-entered='false'] {
+    transform: translate3d(58px, 0, 0) scale3d(0.97, 0.97, 1) !important;
+  }
+
+  @keyframes panelSlideInLeft {
+    from {
+      opacity: 0;
+      transform: translate3d(-58px, 0, 0) scale3d(0.97, 0.97, 1);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    }
+  }
+
+  @keyframes panelSlideInRight {
+    from {
+      opacity: 0;
+      transform: translate3d(58px, 0, 0) scale3d(0.97, 0.97, 1);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    }
+  }
+
+  .mobile-stack-card[data-panel-slide='left'][data-panel-entered='true'] {
+    animation: panelSlideInLeft 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .mobile-stack-card[data-panel-slide='right'][data-panel-entered='true'] {
+    animation: panelSlideInRight 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Upward scroll subtle tuck toward the right-edge folder widget */
+  @keyframes cardFoldEdge {
+    0% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+    45% { transform: translate3d(16px, -2px, 0) scale3d(0.96, 0.96, 1); }
+    100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  }
+
+  .mobile-stack-card.is-folding-edge {
+    animation: cardFoldEdge 0.38s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    transform-origin: 100% 35% !important;
+  }
+
+  /* 11. Side-Edge Folder Widget & Phone "Recent Tabs" Deck Switcher */
+  @keyframes folderWidgetCatch {
+    0% { transform: translateY(-50%) scale(1); }
+    40% { transform: translateY(-50%) translateX(-6px) scale(1.08); }
+    100% { transform: translateY(-50%) scale(1); }
+  }
+
+  .mobile-folder-widget.is-docked {
+    opacity: 0.96;
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .mobile-folder-widget.is-folded-in {
+    opacity: 1;
+    border-color: rgba(125, 211, 252, 0.55);
+    box-shadow:
+      0 12px 32px rgba(0, 0, 0, 0.72),
+      -4px 0 24px rgba(56, 189, 248, 0.25);
+    animation: folderWidgetCatch 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes recentsOverlayIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes recentsCardFan {
+    from {
+      opacity: 0;
+      transform: translate3d(44px, 24px, 0) scale3d(0.90, 0.90, 1);
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .mobile-recents-overlay {
+    animation: recentsOverlayIn 0.22s ease-out both;
+  }
+
+  .mobile-recents-card {
+    animation: recentsCardFan 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* 12. Navbar Tab Diagonal Two-Triangle Transition (Top-Left + Bottom-Right) */
+  .mobile-tri-panel {
+    position: absolute;
+    inset: 0;
+    background: #060A0E;
+    will-change: transform;
+    overflow: hidden;
+  }
+
+  .mobile-tri-panel--tl {
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+
+  .mobile-tri-panel--br {
+    clip-path: polygon(100% 100%, 100% 0, 0 100%);
+  }
+
+  @keyframes triCloseTL {
+    from { transform: translate3d(-100%, -100%, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+
+  @keyframes triCloseBR {
+    from { transform: translate3d(100%, 100%, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+
+  @keyframes triOpenTL {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-102%, -102%, 0); }
+  }
+
+  @keyframes triOpenBR {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(102%, 102%, 0); }
+  }
+
+  .mobile-tri-panel--tl.is-closed {
+    animation: triCloseTL 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .mobile-tri-panel--br.is-closed {
+    animation: triCloseBR 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .mobile-tri-panel--tl.is-opening {
+    animation: triOpenTL 0.48s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  }
+
+  .mobile-tri-panel--br.is-opening {
+    animation: triOpenBR 0.48s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  }
+
+  .mobile-tri-grid {
+    position: absolute;
+    inset: 0;
+    background-size: 36px 36px;
+    background-image:
+      linear-gradient(to right, rgba(186, 230, 253, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(186, 230, 253, 0.045) 1px, transparent 1px);
+  }
+
+  .mobile-tri-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .mobile-tri-glow--tl {
+    background: radial-gradient(circle at 22% 18%, rgba(56, 189, 248, 0.22) 0%, rgba(162, 178, 159, 0.08) 38%, transparent 72%);
+  }
+
+  .mobile-tri-glow--br {
+    background: radial-gradient(circle at 78% 82%, rgba(56, 189, 248, 0.22) 0%, rgba(162, 178, 159, 0.08) 38%, transparent 72%);
+  }
+
+  /* Luminous diagonal seam kissing along (0, 100%) <-> (100%, 0) */
+  .mobile-tri-seam {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    height: 2px;
+    transform-origin: center;
+    background: linear-gradient(90deg, transparent 0%, rgba(125, 211, 252, 0.9) 25%, #FFFFFF 50%, rgba(125, 211, 252, 0.9) 75%, transparent 100%);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.85), 0 0 38px rgba(56, 189, 248, 0.4);
+    opacity: 0;
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+  }
+
+  .mobile-tri-seam.is-lit {
+    opacity: 1;
+  }
+
+  .mobile-tri-badge {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.92);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(8, 14, 20, 0.94);
+    border: 1px solid rgba(125, 211, 252, 0.45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 24px rgba(56, 189, 248, 0.28);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #E0F2FE;
+    opacity: 0;
+    transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mobile-tri-badge.is-visible {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
 

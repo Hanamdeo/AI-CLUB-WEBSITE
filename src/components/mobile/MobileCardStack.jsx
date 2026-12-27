@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { clamp, lerp, easeOutCubic } from './mobileMath';
+import MobileDeckFolder from './MobileDeckFolder';
 
 const STACK_CONTAINER_SELECTOR = 'main div, main section';
 const SKIP_TAG_SET = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'LABEL', 'IMG', 'SVG', 'HEADER', 'FOOTER', 'NAV']);
@@ -30,23 +31,32 @@ function isCandidateCard(el, parentWidth) {
   if (el.getAttribute?.('aria-hidden') === 'true') return false;
 
   const rect = el.getBoundingClientRect();
-  if (rect.width < Math.max(180, parentWidth * 0.68) || rect.height < 88) return false;
+  if (rect.width < Math.max(170, parentWidth * 0.64) || rect.height < 78) return false;
   // Avoid wrapping gigantic full-page sections as single cards
-  if (rect.height > window.innerHeight * 2.4) return false;
+  if (rect.height > window.innerHeight * 2.6) return false;
 
   const cls = typeof el.className === 'string' ? el.className : '';
-  const hasRoundedBox = /rounded-(xl|2xl|3xl)/.test(cls);
+  const hasRoundedBox = /rounded-(lg|xl|2xl|3xl)/.test(cls);
   const hasCardBgOrBorder =
-    /bg-\[#|bg-black|bg-gradient|glass-card|glass-panel|solo-leveling-card/.test(cls) ||
-    /border/.test(cls);
+    /bg-\[#|bg-black|bg-gradient|bg-white\/\[0\.0|glass-card|glass-panel|solo-leveling-card/.test(cls) ||
+    /\bborder\b/.test(cls);
 
   if (hasRoundedBox && hasCardBgOrBorder) return true;
 
   // Support editorial portrait cards (e.g., CadreOrganicCard on /team)
-  if (el.querySelector?.('img') && rect.height >= 180 && /flex-col/.test(cls)) {
+  if (el.querySelector?.('img') && rect.height >= 160 && /flex-col/.test(cls)) {
     return true;
   }
 
+  return false;
+}
+
+function hasAncestorInSet(el, set) {
+  let p = el.parentElement;
+  while (p && p !== document.body) {
+    if (set.has(p)) return true;
+    p = p.parentElement;
+  }
   return false;
 }
 
@@ -71,7 +81,10 @@ function discoverStackGroups(mainEl) {
     if (cRect.width < 200) continue;
 
     const children = Array.from(container.children).filter(
-      (child) => !usedCards.has(child) && isCandidateCard(child, cRect.width)
+      (child) =>
+        !usedCards.has(child) &&
+        !hasAncestorInSet(child, usedCards) &&
+        isCandidateCard(child, cRect.width)
     );
 
     if (children.length < 2) continue;
@@ -92,20 +105,77 @@ function discoverStackGroups(mainEl) {
     groups.push({ container, cards: children });
   }
 
+  // Also capture standalone panel cards across the page (single cards per section)
+  const mainWidth = mainEl.getBoundingClientRect().width || window.innerWidth;
+  const standalone = [];
+  const allCandidates = mainEl.querySelectorAll('section, div');
+  for (let i = 0; i < allCandidates.length; i++) {
+    const el = allCandidates[i];
+    if (usedCards.has(el) || hasAncestorInSet(el, usedCards)) continue;
+    if (isInsideExcludedChrome(el)) continue;
+    if (!isCandidateCard(el, mainWidth * 0.85)) continue;
+    // Skip wrappers that already contain multiple discovered cards
+    const containsUsed = Array.from(usedCards).some((c) => el.contains(c));
+    if (containsUsed) continue;
+    usedCards.add(el);
+    standalone.push(el);
+  }
+
+  if (standalone.length >= 2) {
+    groups.push({ container: mainEl, cards: standalone, isVirtual: true });
+  }
+
   return groups;
+}
+
+function extractPanelMeta(el, idx, pathname) {
+  const heading = el.querySelector?.('h1, h2, h3, h4');
+  const titleText = heading?.textContent?.replace(/\s+/g, ' ').trim();
+
+  const para = el.querySelector?.('p');
+  const subText = para?.textContent?.replace(/\s+/g, ' ').trim();
+
+  const fallbackPage =
+    pathname && pathname !== '/'
+      ? pathname.replace(/^\//, '').split('/')[0].toUpperCase()
+      : 'PANEL';
+
+  return {
+    id: `panel-${idx}-${(titleText || fallbackPage).slice(0, 18).replace(/\W+/g, '-').toLowerCase()}`,
+    tag: `${String(idx + 1).padStart(2, '0')} · ${fallbackPage}`,
+    title: titleText ? titleText.slice(0, 48) : `Panel ${idx + 1}`,
+    subtitle: subText ? subText.slice(0, 78) : '',
+    el,
+  };
 }
 
 /**
  * MobileCardStack
  *
  * Applies buttery, GPU-composited sticky card stacking across every mobile subpage
- * (/about, /events, /projects, /research, /gallery, /team, /blog, /news, /join, etc.).
- * - Zero idle CPU: updates strictly inside scroll/resize rAF ticks
- * - Safe tall-card pinning: tall cards scroll completely before pinning at their bottom edge
- * - White vertical side gradient borders matching the mobile Library page
- * - Strictly mobile-only & automatically skipped on / (home) and /manali (admin)
+ * (/about, /events, /projects, /research, /gallery, /team, /blog, /news, /join, etc.):
+ *   - Zero tilt — strictly flat, crisp stacked deck layers
+ *   - Every panel slides in cleanly from alternating Left / Right on first load
+ *   - Scrolling UP gently tucks the deck toward the side-edge folder widget (MobileDeckFolder)
+ *   - Tapping the folder widget opens a phone-style Recent Tabs switcher for the page
  */
 export default function MobileCardStack({ pathname }) {
+  const [deckPanels, setDeckPanels] = useState([]);
+  const [activePanelIndex, setActivePanelIndex] = useState(0);
+  const managedElsRef = useRef([]);
+
+  const handleSelectPanel = useCallback((panel, idx) => {
+    const el = panel?.el || managedElsRef.current[idx];
+    if (!el) return;
+    // Measure document top cleanly even if currently sticky/transformed
+    const curTop = el.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({
+      top: Math.max(0, curTop - 88),
+      behavior: 'smooth',
+    });
+    setActivePanelIndex(idx);
+  }, []);
+
   useEffect(() => {
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -121,6 +191,11 @@ export default function MobileCardStack({ pathname }) {
     let rafId = 0;
     let measureRaf = 0;
     let reducedMotion = mqReduced.matches;
+    let foldClearTimer = 0;
+    let lastScrollY = window.scrollY || 0;
+    let isFoldingUp = false;
+    const enteredSet = new WeakSet();
+    let slideObserver = null;
 
     const onReducedChange = (e) => {
       reducedMotion = e.matches;
@@ -130,7 +205,11 @@ export default function MobileCardStack({ pathname }) {
 
     const clearCardStyles = (el) => {
       if (!el) return;
-      el.classList.remove('mobile-stack-card', 'mobile-stack-card--solid');
+      el.classList.remove(
+        'mobile-stack-card',
+        'mobile-stack-card--solid',
+        'is-folding-edge'
+      );
       el.style.position = '';
       el.style.top = '';
       el.style.zIndex = '';
@@ -141,12 +220,64 @@ export default function MobileCardStack({ pathname }) {
     };
 
     const clearGroupStyles = (group) => {
-      group.container.classList.remove('mobile-stack-group');
+      if (!group.isVirtual) {
+        group.container.classList.remove('mobile-stack-group');
+      }
       group.cards.forEach((c) => clearCardStyles(c.el));
     };
 
+    const markEntered = (el, delayMs = 0) => {
+      if (!el || enteredSet.has(el)) return;
+      enteredSet.add(el);
+      if (delayMs > 0 && !reducedMotion) {
+        el.style.transitionDelay = `${delayMs}ms`;
+        window.setTimeout(() => {
+          el.style.transitionDelay = '';
+        }, delayMs + 600);
+      }
+      el.setAttribute('data-panel-entered', 'true');
+    };
+
+    const setupSlideObserver = (allEntries) => {
+      if (slideObserver) slideObserver.disconnect();
+      if (reducedMotion || typeof IntersectionObserver === 'undefined') {
+        allEntries.forEach((item) => markEntered(item.el));
+        return;
+      }
+
+      slideObserver = new IntersectionObserver(
+        (observerEntries) => {
+          observerEntries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              markEntered(entry.target);
+              slideObserver?.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.06, rootMargin: '0px 0px -18px 0px' }
+      );
+
+      const vpH = window.visualViewport?.height || window.innerHeight;
+      let initialStagger = 0;
+
+      allEntries.forEach((item) => {
+        if (enteredSet.has(item.el)) {
+          item.el.setAttribute('data-panel-entered', 'true');
+          return;
+        }
+        const rect = item.el.getBoundingClientRect();
+        if (rect.top < vpH * 0.96 && rect.bottom > 0) {
+          // Stagger panels already on-screen cleanly from alternating left/right
+          const delay = Math.min(280, initialStagger * 75);
+          initialStagger += 1;
+          window.requestAnimationFrame(() => markEntered(item.el, delay));
+        } else {
+          slideObserver.observe(item.el);
+        }
+      });
+    };
+
     const setupGroups = () => {
-      // Tear down previous annotations cleanly
       groups.forEach(clearGroupStyles);
       groups = [];
       managedCards = [];
@@ -154,8 +285,14 @@ export default function MobileCardStack({ pathname }) {
       const vpH = window.visualViewport?.height || window.innerHeight;
       const found = discoverStackGroups(mainEl);
 
-      found.forEach(({ container, cards }) => {
-        container.classList.add('mobile-stack-group');
+      // Sort panels globally top-to-bottom for consistent left/right alternation and deck order
+      let globalIdx = 0;
+      const allMeta = [];
+
+      found.forEach(({ container, cards, isVirtual }) => {
+        if (!isVirtual) {
+          container.classList.add('mobile-stack-group');
+        }
         const entries = cards.map((el, idx) => {
           const rect = el.getBoundingClientRect();
           const maxReadableH = vpH - 112;
@@ -175,33 +312,64 @@ export default function MobileCardStack({ pathname }) {
           el.style.zIndex = String(2 + idx);
           el.style.transformOrigin = '50% 0%';
 
+          // First-load alternating Left / Right slide direction
+          const dir = globalIdx % 2 === 0 ? 'left' : 'right';
+          el.setAttribute('data-panel-slide', dir);
+          if (!enteredSet.has(el)) {
+            el.setAttribute('data-panel-entered', 'false');
+          }
+
+          allMeta.push(extractPanelMeta(el, globalIdx, pathname));
+          globalIdx += 1;
+
           return {
             el,
             pinTop,
             height: rect.height,
+            globalIdx: globalIdx - 1,
             lastKey: '',
           };
         });
 
-        groups.push({ container, cards: entries });
+        groups.push({ container, cards: entries, isVirtual });
         managedCards.push(...entries);
       });
 
+      managedElsRef.current = managedCards.map((c) => c.el);
+      setDeckPanels(allMeta);
+      setupSlideObserver(managedCards);
       updateStackVisuals();
     };
 
     const updateStackVisuals = () => {
       rafId = 0;
       const vpH = window.visualViewport?.height || window.innerHeight;
+      const focusY = vpH * 0.42;
+
+      let closestIdx = 0;
+      let closestDist = Infinity;
 
       for (let g = 0; g < groups.length; g++) {
         const list = groups[g].cards;
         for (let i = 0; i < list.length; i++) {
           const item = list[i];
           const next = list[i + 1];
+          const rect = item.el.getBoundingClientRect();
+          const dist = Math.abs(rect.top + rect.height * 0.35 - focusY);
+          if (dist < closestDist) {
+            closestDist = dist;
+            closestIdx = item.globalIdx;
+          }
 
-          if (!next || reducedMotion) {
-            if (item.lastKey !== 'rest') {
+          // Subtle fold nudge toward side folder widget when scrolling up
+          if (isFoldingUp && rect.top < vpH * 0.72 && rect.bottom > 60) {
+            item.el.classList.add('is-folding-edge');
+          } else {
+            item.el.classList.remove('is-folding-edge');
+          }
+
+          if (!next || reducedMotion || !enteredSet.has(item.el)) {
+            if (item.lastKey !== 'rest' && enteredSet.has(item.el)) {
               item.lastKey = 'rest';
               item.el.style.transform = '';
               item.el.style.opacity = '';
@@ -217,7 +385,8 @@ export default function MobileCardStack({ pathname }) {
           const ease = easeOutCubic(raw);
 
           const scale = lerp(1, 0.94, ease);
-          const op = lerp(1, 0.60, ease);
+          const isBuried = i < closestIdx - 1;
+          const op = isBuried ? 0 : lerp(1, 0.60, ease);
           const lift = lerp(0, -6, ease);
 
           const qScale = Math.round(scale * 1000) / 1000;
@@ -238,9 +407,26 @@ export default function MobileCardStack({ pathname }) {
           }
         }
       }
+
+      setActivePanelIndex((prev) => (prev !== closestIdx ? closestIdx : prev));
     };
 
     const scheduleScrollUpdate = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const dy = y - lastScrollY;
+      lastScrollY = y;
+
+      if (dy < -3 && y > 100) {
+        isFoldingUp = true;
+        if (foldClearTimer) window.clearTimeout(foldClearTimer);
+        foldClearTimer = window.setTimeout(() => {
+          isFoldingUp = false;
+          if (!rafId) rafId = requestAnimationFrame(updateStackVisuals);
+        }, 260);
+      } else if (dy > 8) {
+        isFoldingUp = false;
+      }
+
       if (rafId) return;
       rafId = requestAnimationFrame(updateStackVisuals);
     };
@@ -253,6 +439,7 @@ export default function MobileCardStack({ pathname }) {
           groups.forEach(clearGroupStyles);
           groups = [];
           managedCards = [];
+          setDeckPanels([]);
           document.body.classList.remove('has-mobile-stack');
           return;
         }
@@ -261,16 +448,17 @@ export default function MobileCardStack({ pathname }) {
       });
     };
 
-    // Wait one frame for client-hydrated data/filters to finish initial paint
-    const initTimer = window.setTimeout(setupGroups, 80);
+    // Wait briefly for client-hydrated data & diagonal triangle reveal to start
+    const initTimer = window.setTimeout(setupGroups, 90);
 
     window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
     window.addEventListener('resize', scheduleSetup, { passive: true });
     window.visualViewport?.addEventListener('resize', scheduleSetup);
 
     const observer = new MutationObserver((mutations) => {
-      // Only rescan when DOM children change (filters, tabs, pagination), ignoring style-only ticks
-      const structural = mutations.some((m) => m.type === 'childList' && (m.addedNodes.length > 0 || m.removedNodes.length > 0));
+      const structural = mutations.some(
+        (m) => m.type === 'childList' && (m.addedNodes.length > 0 || m.removedNodes.length > 0)
+      );
       if (structural) {
         scheduleSetup();
       }
@@ -279,17 +467,32 @@ export default function MobileCardStack({ pathname }) {
 
     return () => {
       window.clearTimeout(initTimer);
+      if (foldClearTimer) window.clearTimeout(foldClearTimer);
       if (rafId) cancelAnimationFrame(rafId);
       if (measureRaf) cancelAnimationFrame(measureRaf);
       window.removeEventListener('scroll', scheduleScrollUpdate);
       window.removeEventListener('resize', scheduleSetup);
       window.visualViewport?.removeEventListener('resize', scheduleSetup);
       mqReduced.removeEventListener('change', onReducedChange);
+      if (slideObserver) slideObserver.disconnect();
       observer.disconnect();
       groups.forEach(clearGroupStyles);
       document.body.classList.remove('has-mobile-stack');
     };
   }, [pathname]);
 
-  return null;
+  const deckLabel =
+    pathname && pathname !== '/'
+      ? `${pathname.replace(/^\//, '').split('/')[0].toUpperCase()} DECK`
+      : 'PANEL DECK';
+
+  return (
+    <MobileDeckFolder
+      panels={deckPanels}
+      activeIndex={activePanelIndex}
+      onSelectPanel={handleSelectPanel}
+      deckLabel={deckLabel}
+      side="right"
+    />
+  );
 }

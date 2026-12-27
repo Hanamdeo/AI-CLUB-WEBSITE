@@ -8,6 +8,9 @@ import HUDNavbar from './HUDNavbar';
 const TerminalCLI = dynamic(() => import('./TerminalCLI'), {
   ssr: false,
 });
+const MobileTriangleTransition = dynamic(() => import('@/components/mobile/MobileTriangleTransition'), {
+  ssr: false,
+});
 
 /**
  * RouteProgressBar
@@ -125,6 +128,7 @@ export default function GlobalNavShell() {
   return (
     <>
       <RouteProgressBar />
+      <MobileTriangleTransition />
       <HUDNavbar
         onToggleTerminal={toggleTerminal}
         onPrefetchTerminal={prefetchTerminal}

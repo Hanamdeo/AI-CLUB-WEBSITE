@@ -51,9 +51,17 @@ export default function HUDNavbar({ onToggleTerminal, onPrefetchTerminal }) {
       return;
     }
 
-    // Trigger instant top progress bar for 0ms visual tactile feedback
+    // Trigger instant top progress bar & mobile two-triangle diagonal transition
     setNavigatingId(link.id);
     window.dispatchEvent(new CustomEvent('route-navigate-start'));
+    window.dispatchEvent(
+      new CustomEvent('mobile-triangle-navigate', {
+        detail: {
+          href: link.href,
+          label: link.mobileLabel || link.label,
+        },
+      })
+    );
   };
 
   const getIsActive = (link) => {

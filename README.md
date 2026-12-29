@@ -3,6 +3,8 @@
 An interactive, responsive web experience for the AI Club at Madhav Institute of Technology & Science (MITS-DU Gwalior).
 Features a continuous 3D architectural data-centre corridor on desktop with companion NEX-01, and an optimized, high-performance fluid 2D reading experience on mobile.
 
+For the application structure, data flow, and backend details, see [ARCHITECTURE.md](./ARCHITECTURE.md).
+
 ---
 
 ## Getting Started

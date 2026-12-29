@@ -86,6 +86,9 @@ export default function DataCentreFloor() {
           roughness={0.22}
           metalness={0.75}
           envMapIntensity={0.8}
+          polygonOffset
+          polygonOffsetFactor={1}
+          polygonOffsetUnits={1}
         />
       </mesh>
 

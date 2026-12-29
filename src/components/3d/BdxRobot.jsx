@@ -62,7 +62,7 @@ function sampleDesktopLaneX(p) {
 }
 
 const MOBILE_CONTROL_POINTS = [
-  new THREE.Vector3(0.00, 2.05, 7.8),    // p = 0.00: Floats majestically in unobstructed upper viewport
+  new THREE.Vector3(0.00, 1.90, 7.8),    // p = 0.00: Centered cleanly in upper aisle below signage
   new THREE.Vector3(0.00, 1.45, -1.0),   // p = 0.20 (centered)
   new THREE.Vector3(0.00, 1.35, -13.0),  // p = 0.40 (centered)
   new THREE.Vector3(0.00, 1.25, -24.0),  // p = 0.60 (centered)
@@ -189,7 +189,8 @@ export default function BdxRobot({
   const isMobileRef = useRef(false);
   useEffect(() => {
     const checkMobile = () => {
-      isMobileRef.current = window.innerWidth < 1024;
+      const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      isMobileRef.current = window.innerWidth < 1024 || aspect < 0.9;
     };
     checkMobile();
     window.addEventListener('resize', checkMobile);
@@ -986,7 +987,7 @@ export default function BdxRobot({
         roughness: 0.16,
         metalness: 0.04,
         clearcoat: 0.94, // High-gloss lacquered clearcoat reflection
-        clearcoatRoughness: 0.08,
+        clearcoatRoughness: 0.12, // Prevents FP16/GGX underflow speckles on mobile GPUs
         reflectivity: 0.90,
       }),
     [hovered]
@@ -996,10 +997,10 @@ export default function BdxRobot({
     () =>
       new THREE.MeshPhysicalMaterial({
         color: '#080E1A',
-        roughness: 0.08,
+        roughness: 0.12,
         metalness: 0.12,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
+        clearcoatRoughness: 0.12, // Prevents subnormal GGX NaN dots on mobile GPUs
         transparent: true,
         opacity: 0.94,
         reflectivity: 0.95,
@@ -1053,12 +1054,11 @@ export default function BdxRobot({
         color: '#38BDF8',
         emissive: '#0284C7',
         emissiveIntensity: 0.35,
-        roughness: 0.12,
-        metalness: 0.35,
-        transmission: 0.85,
+        roughness: 0.16,
+        metalness: 0.30,
         transparent: true,
-        opacity: 0.90,
-        ior: 1.45,
+        opacity: 0.72,
+        depthWrite: false,
       }),
     []
   );
@@ -1278,7 +1278,7 @@ export default function BdxRobot({
             </mesh>
 
             {/* Soft Controlled Chest Glow */}
-            <pointLight position={[0, 0, 0.08]} color="#FFFFFF" intensity={0.9} distance={1.4} decay={2} />
+            <pointLight position={[0, 0, 0.20]} color="#FFFFFF" intensity={0.65} distance={1.6} decay={2} />
 
             {/* Volumetric Hologram Cone (Activates during Section 3 Projection) */}
             <group position={[0, 0, 0.06]} rotation={[Math.PI / 2, 0, 0]}>

@@ -296,18 +296,21 @@ export default function DataCentreCeiling() {
     <group position={[0, 0, 0]}>
       {/* 1. Structural Concrete Ceiling Slab (Y = 4.5m) */}
       <mesh position={[0, 4.5, -25]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[11.5, 95]} />
+        <planeGeometry args={[11.5, 95, 4, 16]} />
         <meshStandardMaterial
           color="#181B1C"
           roughness={0.65}
           metalness={0.45}
+          polygonOffset
+          polygonOffsetFactor={1}
+          polygonOffsetUnits={1}
         />
       </mesh>
 
-      {/* Ceiling Structural Grid Rails */}
+      {/* Ceiling Structural Grid Rails (offset 4cm below slab to prevent z-fighting) */}
       <gridHelper
         args={[95, 80, '#2D3536', '#1E2425']}
-        position={[0, 4.49, -25]}
+        position={[0, 4.46, -25]}
       />
 
       {/* 2. Primary Chilled-Water Piping (Dual 200mm Heavy Pipes) */}
@@ -342,8 +345,8 @@ export default function DataCentreCeiling() {
         <boxGeometry args={[0.44, 0.11, 95]} />
         <meshStandardMaterial color="#E08E28" roughness={0.38} metalness={0.25} />
       </mesh>
-      {/* FiberRunner Snap-on Lid */}
-      <mesh position={[0, 4.14, -25]}>
+      {/* FiberRunner Snap-on Lid (flush above duct top 4.135 without overlap) */}
+      <mesh position={[0, 4.148, -25]}>
         <boxGeometry args={[0.46, 0.02, 95]} />
         <meshStandardMaterial color="#222829" roughness={0.5} metalness={0.6} />
       </mesh>
@@ -423,14 +426,16 @@ export default function DataCentreCeiling() {
       </group>
 
       {/* 7. Cold Aisle Containment (CAC) Crystal Polycarbonate Ceiling Baffles */}
-      <mesh position={[0, 3.92, -25]}>
-        <boxGeometry args={[3.4, 0.012, 95]} />
+      <mesh position={[0, 3.87, -25]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[3.4, 95, 2, 12]} />
         <meshStandardMaterial
           color="#8FA89B"
-          roughness={0.2}
-          metalness={0.3}
+          roughness={0.25}
+          metalness={0.25}
           transparent
-          opacity={0.22}
+          opacity={0.20}
+          depthWrite={false}
+          side={THREE.DoubleSide}
         />
       </mesh>
       {/* 8. Synapse Reference: Overhead High-Intensity Luminous Conduits & Laser Streaks */}

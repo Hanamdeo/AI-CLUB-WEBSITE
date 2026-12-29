@@ -42,11 +42,11 @@ export default function CameraController({
           // Mobile phones, foldables, tablets, laptops, desktop monitors, and 21:9 / 32:9 ultrawides
           if (camera.isPerspectiveCamera) {
             if (aspect < 0.75) {
-              // Narrow portrait mobile (e.g. 375x812, 390x844): widen FOV slightly to frame both corridor walls
-              camera.fov = 60;
+              // Narrow portrait (e.g. mobile desktop-site mode): keep FOV matched to desktop so the entrance bulkhead & ceiling gap stay out of frame
+              camera.fov = 50;
             } else if (aspect < 1.0) {
               // Standard tablet / foldable portrait
-              camera.fov = 55;
+              camera.fov = 52;
             } else if (aspect >= 1.0 && aspect < 1.35) {
               // 4:3 / iPad / Surface displays
               camera.fov = 52;
@@ -184,13 +184,11 @@ export default function CameraController({
       tempTarget.current.lerpVectors(startW.target, endW.target, easeT);
     }
 
-    // Adaptive vertical & lateral camera offset on portrait displays: keep aisle and companion robot framed above mobile cards
+    // On portrait viewports, avoid pulling back behind the entrance bulkhead (z=10) or pitching up into the ceiling slab.
+    // Slightly lower look target to keep the bulkhead beam cropped out while the centered robot stays above the card.
     const aspect = containerAspectRef.current;
     if (aspect < 0.85) {
-      // Pull camera back slightly in +Z to provide comfortable corridor breathing room
-      tempPos.current.z += (1 - aspect) * 1.4;
-      tempPos.current.y += (1 - aspect) * 0.40;
-      tempTarget.current.y += (1 - aspect) * 0.50;
+      tempTarget.current.y -= (0.85 - aspect) * 0.25;
     }
 
     tempPos.current.x += mouseRef.current.x;

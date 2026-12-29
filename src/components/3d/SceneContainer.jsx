@@ -145,14 +145,14 @@ export default function SceneContainer({
       <Canvas
         className="pointer-events-auto"
         style={{ pointerEvents: 'auto', touchAction: 'pan-y' }}
-        camera={{ position: [0, 1.9, 13.5], fov: 50, near: 0.15, far: isLowTier ? 65 : 110 }}
+        camera={{ position: [0, 1.9, 13.5], fov: 50, near: 0.25, far: isLowTier ? 65 : 105 }}
         dpr={isLowTier ? 1.0 : [1, Math.min(1.25, tierState.dpr)]}
         gl={{
           antialias: !isLowTier,
           powerPreference: isLowTier ? 'low-power' : 'high-performance',
           stencil: false,
           depth: true,
-          precision: isLowTier ? 'lowp' : 'mediump',
+          precision: 'highp',
         }}
         onCreated={({ gl, scene, camera }) => {
           if (typeof window !== 'undefined') { window.__THREE_SCENE__ = scene; window.__THREE_CAMERA__ = camera; }

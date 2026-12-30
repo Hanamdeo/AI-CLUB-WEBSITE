@@ -5,6 +5,7 @@ import {
   formatRegistrationFromDb,
 } from '@/lib/supabase/registrations';
 import { adminJson, isValidRecordId, verifySameOrigin } from '@/lib/supabase/security';
+import { logAdminAction } from '@/lib/telemetry/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +44,21 @@ export async function PATCH(request, { params }) {
   if (error) return adminJson({ error: error.message }, { status: 500 });
   if (!data) return adminJson({ error: 'Registration not found.' }, { status: 404 });
 
+  await logAdminAction({
+    request,
+    auth,
+    action: `Set registration "${params.regId}" status to "${status}" (event: ${params.eventId})`,
+    section: 'events',
+    page: `/manali#events/${params.eventId}/registrations`,
+    details: {
+      method: 'PATCH',
+      operation: 'update_registration_status',
+      eventId: params.eventId,
+      regId: params.regId,
+      status,
+    },
+  });
+
   return adminJson({ ok: true, registration: formatRegistrationFromDb(data) });
 }
 
@@ -71,5 +87,19 @@ export async function DELETE(request, { params }) {
     .eq('event_id', params.eventId);
 
   if (error) return adminJson({ error: error.message }, { status: 500 });
+  await logAdminAction({
+    request,
+    auth,
+    action: `Deleted registration "${params.regId}" (event: ${params.eventId})`,
+    section: 'events',
+    page: `/manali#events/${params.eventId}/registrations`,
+    details: {
+      method: 'DELETE',
+      operation: 'delete_registration',
+      eventId: params.eventId,
+      regId: params.regId,
+    },
+  });
+
   return adminJson({ ok: true });
 }

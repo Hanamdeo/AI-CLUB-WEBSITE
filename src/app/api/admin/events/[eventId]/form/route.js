@@ -7,6 +7,7 @@ import {
   sanitizeFieldConfig,
 } from '@/lib/supabase/registrations';
 import { adminJson, isValidRecordId, verifySameOrigin } from '@/lib/supabase/security';
+import { logAdminAction } from '@/lib/telemetry/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -166,6 +167,21 @@ export async function PUT(request, { params }) {
     } catch {
       // Safe no-op
     }
+
+    await logAdminAction({
+      request,
+      auth,
+      action: `Updated registration form for event "${params.eventId}" (${isPublished ? 'published' : 'draft'})`,
+      section: 'events',
+      page: `/manali#events/${params.eventId}/registrations`,
+      details: {
+        method: 'PUT',
+        operation: 'update_registration_form',
+        eventId: params.eventId,
+        isPublished,
+        fieldCount: sanitizedFields.length,
+      },
+    });
 
     return adminJson({ ok: true, form: formatFormFromDb(savedForm, insertedFields) });
   } catch (error) {

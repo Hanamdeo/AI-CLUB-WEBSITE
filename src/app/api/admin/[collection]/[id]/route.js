@@ -9,6 +9,7 @@ import {
   sanitizeRecordPayload,
   verifySameOrigin,
 } from '@/lib/supabase/security';
+import { logAdminAction } from '@/lib/telemetry/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,6 +86,14 @@ export async function PATCH(request, { params }) {
         throw error;
       }
       revalidatePublic(collection);
+      await logAdminAction({
+        request,
+        auth,
+        action: `Created item "${clean.title || clean.name || clean.topic || clean.headline || id}" in ${collection}`,
+        section: collection,
+        page: `/manali#${collection}`,
+        details: { method: 'PATCH', operation: 'create', collection, recordId: id },
+      });
       return adminJson({ ok: true, item: fromDb(collection, data) }, { status: 201 });
     }
 
@@ -156,7 +165,26 @@ export async function PATCH(request, { params }) {
     }
 
     revalidatePublic(collection);
-    return adminJson({ ok: true, item: fromDb(collection, data) });
+    const updatedItem = fromDb(collection, data);
+    const opLabel =
+      body?.record
+        ? `Updated item "${updatedItem?.title || updatedItem?.name || updatedItem?.topic || updatedItem?.headline || id}" in ${collection}`
+        : `${body?.featured ? 'Featured' : 'Unfeatured'} item "${updatedItem?.title || updatedItem?.name || updatedItem?.topic || updatedItem?.headline || id}" in ${collection}`;
+    await logAdminAction({
+      request,
+      auth,
+      action: opLabel,
+      section: collection,
+      page: `/manali#${collection}`,
+      details: {
+        method: 'PATCH',
+        operation: body?.record ? 'update' : 'toggle_featured',
+        collection,
+        recordId: id,
+        ...(typeof body?.featured === 'boolean' ? { featured: body.featured } : {}),
+      },
+    });
+    return adminJson({ ok: true, item: updatedItem });
   } catch (error) {
     return adminJson({ error: error.message || 'Update failed.' }, { status: 500 });
   }
@@ -209,6 +237,14 @@ export async function DELETE(request, { params }) {
     }
 
     revalidatePublic(collection);
+    await logAdminAction({
+      request,
+      auth,
+      action: `Deleted item "${id}" from ${collection}`,
+      section: collection,
+      page: `/manali#${collection}`,
+      details: { method: 'DELETE', operation: 'delete', collection, recordId: id },
+    });
     return adminJson({ ok: true });
   } catch (error) {
     return adminJson({ error: error.message || 'Delete failed.' }, { status: 500 });

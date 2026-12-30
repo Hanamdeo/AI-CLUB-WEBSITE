@@ -1,13 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CircleHelp, X } from 'lucide-react';
 import RobotFace from '@/components/ui/RobotFace';
 import AdminSidebar from './AdminSidebar';
 import AdminMain from './AdminMain';
 import AccessControlPanel from './AccessControlPanel';
 import MailerPanel from './MailerPanel';
+import TelemetryPanel from './TelemetryPanel';
 import RegistrationManager from './RegistrationManager';
+import { PULSE_INTERVAL_MS } from '@/lib/telemetry/utils';
 import AuthScreen from './AuthScreen';
 import ContentFields from './ContentFields';
 import { DeleteModal, UnsavedModal } from './AdminModals';
@@ -37,6 +39,98 @@ export default function AdminConsole() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [regEvent, setRegEvent] = useState(null);
+  const loggingOutRef = useRef(false);
+  const pageRef = useRef('/manali');
+  const sectionRef = useRef('events');
+  const lastPulsePageRef = useRef('');
+
+  const currentAdminPage = useMemo(() => {
+    if (section === 'events' && regEvent?.id) {
+      return `/manali#events/${regEvent.id}/registrations`;
+    }
+    return `/manali#${section || 'events'}`;
+  }, [section, regEvent]);
+
+  useEffect(() => {
+    pageRef.current = currentAdminPage;
+    sectionRef.current = section;
+  }, [currentAdminPage, section]);
+
+  // Background telemetry pulse: sends immediate heartbeat on page change, every 30s,
+  // and a sendBeacon closing ping on browser tab close / pagehide.
+  useEffect(() => {
+    if (state !== 'ready') {
+      lastPulsePageRef.current = '';
+      return undefined;
+    }
+
+    const sendPulse = (closing = false) => {
+      const payload = JSON.stringify({
+        page: pageRef.current,
+        section: sectionRef.current,
+        closing,
+      });
+      if (!closing) {
+        lastPulsePageRef.current = pageRef.current;
+      }
+      if (closing && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        const blob = new Blob([payload], { type: 'application/json' });
+        navigator.sendBeacon('/api/admin/telemetry/pulse', blob);
+        return;
+      }
+      fetch('/api/admin/telemetry/pulse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: closing,
+        cache: 'no-store',
+      }).catch(() => {});
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        sendPulse(false);
+      }
+    }, PULSE_INTERVAL_MS);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        sendPulse(false);
+      }
+    };
+
+    const handlePageHide = (event) => {
+      if (!event.persisted && !loggingOutRef.current) {
+        sendPulse(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [state]);
+
+  // Report initial load and page/section transitions right away to the pulse API
+  useEffect(() => {
+    if (state !== 'ready') return;
+    if (lastPulsePageRef.current === currentAdminPage) return;
+    lastPulsePageRef.current = currentAdminPage;
+    fetch('/api/admin/telemetry/pulse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        page: currentAdminPage,
+        section,
+        closing: false,
+      }),
+      cache: 'no-store',
+    }).catch(() => {});
+  }, [state, currentAdminPage, section]);
 
   const loadWorkspace = useCallback(async () => {
     const response = await fetch('/api/admin', { cache: 'no-store' });
@@ -326,15 +420,20 @@ export default function AdminConsole() {
   }
 
   async function signOut() {
-    await fetch('/api/admin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'logout' }),
-    });
-    setCollections({});
-    setUserEmail('');
-    setState('login');
-    flash('success', 'Signed out.');
+    loggingOutRef.current = true;
+    try {
+      await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout', page: pageRef.current }),
+      });
+    } finally {
+      setCollections({});
+      setUserEmail('');
+      setState('login');
+      loggingOutRef.current = false;
+      flash('success', 'Signed out.');
+    }
   }
 
   function createRecord() {
@@ -432,7 +531,7 @@ export default function AdminConsole() {
         collections={collections}
         sectionNames={sectionNames}
         section={section}
-        isDirty={section !== 'access' && isDirty}
+        isDirty={!['access', 'mailer', 'telemetry'].includes(section) && isDirty}
         canManageUsers={canManageUsers}
         allowedSections={allowedSections}
         onSignOut={() => guardNavigation(signOut)}
@@ -462,6 +561,11 @@ export default function AdminConsole() {
         />
       ) : section === 'mailer' && canManageUsers ? (
         <MailerPanel
+          onSignOut={() => guardNavigation(signOut)}
+          onFlash={flash}
+        />
+      ) : section === 'telemetry' && canManageUsers ? (
+        <TelemetryPanel
           onSignOut={() => guardNavigation(signOut)}
           onFlash={flash}
         />

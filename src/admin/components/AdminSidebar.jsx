@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowUpRight, LogOut, Mail, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowUpRight, LogOut, Mail, ShieldCheck } from 'lucide-react';
 import RobotFace from '@/components/ui/RobotFace';
 
 function SidebarNavIcon({ FallbackIcon }) {
@@ -38,6 +38,7 @@ export default function AdminSidebar({
       ? [
           { key: 'mailer', label: 'Mail Dispatch' },
           { key: 'access', label: 'Access Control' },
+          { key: 'telemetry', label: 'Telemetry' },
         ]
       : []),
   ];
@@ -226,6 +227,25 @@ export default function AdminSidebar({
                 <ShieldCheck size={17} strokeWidth={1.85} />
               </span>
               {!collapsed && <span>Access control</span>}
+            </button>
+            <button
+              type="button"
+              className={`admin-nav-item ${section === 'telemetry' ? 'active' : ''}`}
+              onClick={() => onSelectSection('telemetry')}
+              onMouseEnter={() => setHoveredKey('telemetry')}
+              onMouseLeave={() => setHoveredKey((prev) => (prev === 'telemetry' ? null : prev))}
+              onFocus={() => {
+                setIsExpanded(true);
+                setHoveredKey('telemetry');
+              }}
+              onBlur={() => setHoveredKey((prev) => (prev === 'telemetry' ? null : prev))}
+              aria-current={section === 'telemetry' ? 'page' : undefined}
+              title={collapsed ? 'Telemetry' : undefined}
+            >
+              <span className="admin-nav-icon-wrap" data-anim="telemetry">
+                <Activity size={17} strokeWidth={1.85} />
+              </span>
+              {!collapsed && <span>Telemetry</span>}
             </button>
           </>
         )}

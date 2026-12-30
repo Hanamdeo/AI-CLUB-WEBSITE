@@ -1,6 +1,7 @@
 import { requireSupabaseAdmin } from '@/lib/supabase/server';
 import { hasPermission } from '@/lib/supabase/permissions';
 import { adminJson, verifySameOrigin } from '@/lib/supabase/security';
+import { logAdminAction } from '@/lib/telemetry/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -196,6 +197,23 @@ export async function POST(request) {
       results.push({ email, ok: false, error: err?.message || 'Network error' });
     }
   }
+
+  await logAdminAction({
+    request,
+    auth,
+    action: `Sent mail batch "${subjectTemplate.slice(0, 80)}" (${sent} sent, ${failed} failed)`,
+    section: 'mailer',
+    page: '/manali#mailer',
+    details: {
+      method: 'POST',
+      operation: 'send_mail_batch',
+      sent,
+      failed,
+      total: recipients.length,
+      subject: subjectTemplate.slice(0, 120),
+      hasAttachment: Boolean(brevoAttachment),
+    },
+  });
 
   return adminJson({ ok: true, sent, failed, results });
 }

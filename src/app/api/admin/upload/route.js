@@ -6,6 +6,7 @@ import {
   isValidStoragePath,
   verifySameOrigin,
 } from '@/lib/supabase/security';
+import { logAdminAction } from '@/lib/telemetry/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +69,15 @@ export async function POST(request) {
 
   const { data: publicData } = admin.storage.from(bucket).getPublicUrl(objectPath);
 
+  await logAdminAction({
+    request,
+    auth,
+    action: `Uploaded image "${filename}" to ${bucket}`,
+    section: 'upload',
+    page: '/manali',
+    details: { method: 'POST', operation: 'upload_image', bucket, path: objectPath },
+  });
+
   return adminJson({
     ok: true,
     bucket,
@@ -105,6 +115,15 @@ export async function DELETE(request) {
   if (error) {
     return adminJson({ error: error.message || 'Could not delete file.' }, { status: 500 });
   }
+
+  await logAdminAction({
+    request,
+    auth,
+    action: `Deleted image "${objectPath}" from ${bucket}`,
+    section: 'upload',
+    page: '/manali',
+    details: { method: 'DELETE', operation: 'delete_image', bucket, path: objectPath },
+  });
 
   return adminJson({ ok: true });
 }

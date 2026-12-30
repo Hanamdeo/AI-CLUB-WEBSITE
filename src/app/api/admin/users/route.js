@@ -6,6 +6,7 @@ import {
   normalizePermissions,
 } from '@/lib/supabase/permissions';
 import { adminJson, verifySameOrigin } from '@/lib/supabase/security';
+import { logAdminAction } from '@/lib/telemetry/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -141,6 +142,14 @@ export async function POST(request) {
       return adminJson({ error: upsertRes.error.message }, { status: 500 });
     }
 
+    await logAdminAction({
+      request,
+      auth,
+      action: `Granted ${role} access to ${email}`,
+      section: 'access',
+      page: '/manali#access',
+      details: { method: 'POST', operation: 'grant_access', targetEmail: email, role, allowedSections },
+    });
     return adminJson({ ok: true, user: formatUserRow(upsertRes.data) });
   } catch (error) {
     return adminJson({ error: error.message || 'Failed to add user.' }, { status: 500 });
@@ -203,6 +212,21 @@ export async function PATCH(request) {
     return adminJson({ error: updateRes.error.message || 'Could not update user.' }, { status: 500 });
   }
 
+  await logAdminAction({
+    request,
+    auth,
+    action: `Updated permissions for ${updateRes.data.email || userId} (role: ${role})`,
+    section: 'access',
+    page: '/manali#access',
+    details: {
+      method: 'PATCH',
+      operation: 'update_permissions',
+      targetUserId: userId,
+      targetEmail: updateRes.data.email || null,
+      role,
+      allowedSections,
+    },
+  });
   return adminJson({ ok: true, user: formatUserRow(updateRes.data) });
 }
 
@@ -245,5 +269,13 @@ export async function DELETE(request) {
     return adminJson({ error: error.message || 'Failed to revoke access.' }, { status: 500 });
   }
 
+  await logAdminAction({
+    request,
+    auth,
+    action: `Revoked admin access for user ${userId}`,
+    section: 'access',
+    page: '/manali#access',
+    details: { method: 'DELETE', operation: 'revoke_access', targetUserId: userId },
+  });
   return adminJson({ ok: true });
 }

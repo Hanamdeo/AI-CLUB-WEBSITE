@@ -3849,3 +3849,355 @@
     border-radius: 14px;
   }
 }
+
+
+/* ============================================================
+   TELEMETRY PANEL (MongoDB Sessions, IPs, Pulse & Audit Logs)
+   ============================================================ */
+.admin-telemetry-pill-warn {
+  border-color: rgba(251, 191, 36, 0.35) !important;
+  color: #fde68a !important;
+}
+
+.admin-live-dot.is-offline {
+  background: #fbbf24 !important;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18) !important;
+}
+
+.admin-telemetry-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-secondary-button.is-active {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.1);
+  color: #bbf7d0;
+}
+
+.admin-telemetry-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.admin-telemetry-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--admin-line);
+  background: var(--admin-surface);
+}
+
+.admin-telemetry-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--admin-muted);
+}
+
+.admin-telemetry-stat strong {
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--admin-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-telemetry-stat small {
+  font-size: 11px;
+  color: var(--admin-dim);
+}
+
+.admin-telemetry-online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.18);
+}
+
+.admin-telemetry-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-telemetry-updated {
+  font-size: 11.5px;
+  color: var(--admin-dim);
+}
+
+.admin-telemetry-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-telemetry-search {
+  flex: 1 1 260px;
+  min-width: 220px;
+  margin: 0 !important;
+}
+
+.admin-telemetry-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-telemetry-session-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  color: var(--admin-text-soft);
+}
+
+.admin-telemetry-session-filter code {
+  color: var(--admin-text);
+  font-size: 11.5px;
+}
+
+.admin-telemetry-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  background: var(--admin-surface);
+}
+
+.admin-telemetry-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  color: var(--admin-text-soft);
+}
+
+.admin-telemetry-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  padding: 11px 14px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--admin-muted);
+  background: #0d1217;
+  border-bottom: 1px solid var(--admin-line);
+  white-space: nowrap;
+}
+
+.admin-telemetry-table tbody td {
+  padding: 12px 14px;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.admin-telemetry-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-telemetry-table tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.admin-telemetry-email {
+  display: block;
+  color: var(--admin-text);
+  font-weight: 600;
+}
+
+.admin-telemetry-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--admin-dim);
+}
+
+.admin-telemetry-ip,
+.admin-telemetry-page {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--admin-line);
+  background: #070a0d;
+  color: var(--admin-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.admin-telemetry-page {
+  color: #cbd5e1;
+}
+
+.admin-telemetry-active-txt {
+  color: #86efac;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.admin-telemetry-action-cell {
+  max-width: 300px;
+  color: var(--admin-text);
+  line-height: 1.45;
+}
+
+.admin-telemetry-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-telemetry-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--admin-line-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--admin-text-soft);
+  white-space: nowrap;
+}
+
+.admin-telemetry-badge.status-active,
+.admin-telemetry-badge.type-login {
+  border-color: rgba(74, 222, 128, 0.4);
+  background: rgba(74, 222, 128, 0.12);
+  color: #bbf7d0;
+}
+
+.admin-telemetry-badge.status-logged_out,
+.admin-telemetry-badge.type-logout {
+  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(148, 163, 184, 0.12);
+  color: #e2e8f0;
+}
+
+.admin-telemetry-badge.status-expired {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fde68a;
+}
+
+.admin-telemetry-badge.type-login_failed {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fecaca;
+}
+
+.admin-telemetry-badge.type-action {
+  border-color: rgba(96, 165, 250, 0.4);
+  background: rgba(96, 165, 250, 0.12);
+  color: #bfdbfe;
+}
+
+.admin-telemetry-badge.type-page_view {
+  border-color: rgba(192, 132, 252, 0.38);
+  background: rgba(192, 132, 252, 0.11);
+  color: #e9d5ff;
+}
+
+.admin-telemetry-json-modal {
+  width: min(680px, calc(100vw - 32px)) !important;
+  max-width: 680px !important;
+  text-align: left !important;
+  padding: 20px !important;
+}
+
+.admin-telemetry-json-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.admin-telemetry-json-head small {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--admin-muted);
+  margin-bottom: 4px;
+}
+
+.admin-telemetry-json-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--admin-text);
+  word-break: break-word;
+}
+
+.admin-telemetry-json-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-telemetry-json-pre {
+  margin: 0;
+  padding: 14px 16px;
+  max-height: 60vh;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid var(--admin-line);
+  background: #06090c;
+  color: #d1fae5;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 1120px) {
+  .admin-telemetry-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-telemetry-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-telemetry-head-actions {
+    width: 100%;
+  }
+
+  .admin-telemetry-json-head {
+    flex-direction: column;
+  }
+}

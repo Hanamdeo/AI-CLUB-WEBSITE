@@ -23,6 +23,15 @@ import {
   sanitizeRecordPayload,
   verifySameOrigin,
 } from '@/lib/supabase/security';
+import {
+  attachTelemetryCookie,
+  clearTelemetryCookie,
+  ensureActiveSession,
+  logAdminAction,
+  recordLoginFailureEvent,
+  recordLoginSession,
+  recordLogout,
+} from '@/lib/telemetry/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +50,7 @@ function revalidatePublicRoutes(collection) {
   }
 }
 
-export async function GET() {
+export async function GET(request) {
   if (!isSupabaseServerConfigured()) {
     return adminJson(
       { configured: false, authenticated: false, error: 'Supabase environment variables are missing.' },
@@ -61,7 +70,13 @@ export async function GET() {
   try {
     const admin = createSupabaseAdminClient();
     const collections = await loadAllCollections(admin);
-    return adminJson({
+    const { sessionId, created: sessionCreated } = await ensureActiveSession({
+      request,
+      user: auth.user,
+      role: auth.adminRecord.role,
+      page: '/manali',
+    });
+    const response = adminJson({
       configured: true,
       authenticated: true,
       user: {
@@ -82,6 +97,10 @@ export async function GET() {
         discussions: process.env.SUPABASE_GD_BUCKET || 'gd-images',
       },
     });
+    if (sessionCreated && sessionId) {
+      attachTelemetryCookie(response, sessionId);
+    }
+    return response;
   } catch (error) {
     return adminJson(
       { configured: true, authenticated: true, error: error.message || 'Failed to load content.' },
@@ -104,9 +123,21 @@ export async function POST(request) {
   const action = body?.action;
 
   if (action === 'logout') {
+    const auth = await requireSupabaseAdmin().catch(() => ({ ok: false }));
+    if (auth?.ok) {
+      await recordLogout({
+        request,
+        user: auth.user,
+        role: auth.adminRecord.role,
+        reason: 'manual',
+        page: body?.page || '/manali',
+      });
+    }
     const supabase = createSupabaseServerClient();
     await supabase.auth.signOut();
-    return adminJson({ ok: true });
+    const response = adminJson({ ok: true });
+    clearTelemetryCookie(response);
+    return response;
   }
 
   if (action === 'login') {
@@ -129,6 +160,12 @@ export async function POST(request) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error || !data?.user) {
       recordLoginFailure(ip);
+      await recordLoginFailureEvent({
+        request,
+        email,
+        reason: 'Invalid email or password',
+        page: '/manali',
+      });
       return adminJson({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
@@ -143,11 +180,25 @@ export async function POST(request) {
     if (!allowRow || !allowedRoles.has(allowRow.role)) {
       await supabase.auth.signOut();
       recordLoginFailure(ip);
+      await recordLoginFailureEvent({
+        request,
+        email,
+        reason: 'Account lacks admin role',
+        page: '/manali',
+      });
       return adminJson({ error: 'This account does not have admin access.' }, { status: 403 });
     }
 
     clearLoginFailures(ip);
-    return adminJson({ ok: true, user: { email: data.user.email, role: allowRow.role } });
+    const sessionId = await recordLoginSession({
+      request,
+      user: data.user,
+      role: allowRow.role,
+      page: '/manali',
+    });
+    const response = adminJson({ ok: true, user: { email: data.user.email, role: allowRow.role } });
+    attachTelemetryCookie(response, sessionId);
+    return response;
   }
 
   return adminJson({ error: 'Unsupported action.' }, { status: 400 });
@@ -230,6 +281,22 @@ export async function PUT(request) {
 
     const fresh = await loadCollection(admin, collection);
     revalidatePublicRoutes(collection);
+    await logAdminAction({
+      request,
+      auth,
+      action:
+        cfg.type === 'singleton'
+          ? `Updated ${COLLECTION_NAMES[collection] || collection} settings`
+          : `Batch updated ${Array.isArray(value) ? value.length : 0} items in ${COLLECTION_NAMES[collection] || collection}`,
+      section: collection,
+      page: `/manali#${collection}`,
+      details: {
+        method: 'PUT',
+        collection,
+        type: cfg.type,
+        count: Array.isArray(value) ? value.length : 1,
+      },
+    });
     return adminJson({ ok: true, value: fresh });
   } catch (error) {
     return adminJson({ error: error.message || 'Failed to save changes.' }, { status: 400 });
